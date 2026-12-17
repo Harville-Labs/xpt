@@ -9,7 +9,8 @@ import probe_project
 import pytest
 
 from xpt import probe
-from xpt.probe import Hit, Named, ProbeError, changed, load, parse_target
+from xpt.probe import parse_target
+from xpt.probed import Hit, Named, ProbeError, changed, load
 from xpt.value import Dict, Int, Seq, Str
 
 MONITORING = sys.version_info >= (3, 12)

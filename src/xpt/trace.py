@@ -35,6 +35,7 @@ from xpt.record import (
     SCHEMA_VERSION,
     RecordError,
     json_object,
+    line_numbers,
     run_id,
     state_directory,
     versioned,
@@ -276,30 +277,25 @@ def load(root: Path, run: str) -> Trace | None:
         shown = path.relative_to(root).as_posix()
         try:
             data = versioned(json.loads(path.read_text(encoding="utf-8")))
-            files |= _files(json_object(data.get("files"), "files"))
-            tests |= _tests(json_object(data.get("tests"), "tests"))
+            files |= parse_files(json_object(data.get("files"), "files"))
+            tests |= parse_tests(json_object(data.get("tests"), "tests"))
         except (OSError, ValueError) as error:
             raise RecordError(f"{shown}: {error}") from error
     return Trace(files, tests)
 
 
-def _files(data: dict[str, object]) -> dict[str, str]:
+def parse_files(data: dict[str, object]) -> dict[str, str]:
     for path, sha in data.items():
         if not isinstance(sha, str):
             raise ValueError(f"files[{path!r}] must be a string, got {sha!r}.")
     return {p: str(s) for p, s in data.items()}
 
 
-def _tests(data: dict[str, object]) -> dict[str, Lines]:
-    tests: dict[str, Lines] = {}
-    for test, ran in data.items():
-        found: dict[str, frozenset[int]] = {}
-        for path, lines in json_object(ran, f"tests[{test!r}]").items():
-            valid = isinstance(lines, list) and all(
-                isinstance(n, int) and not isinstance(n, bool) for n in lines
-            )
-            if not valid:
-                raise ValueError(f"tests[{test!r}][{path!r}] must be a list of line numbers.")
-            found[path] = frozenset(lines)
-        tests[test] = found
-    return tests
+def parse_tests(data: dict[str, object]) -> dict[str, Lines]:
+    return {
+        test: {
+            path: frozenset(line_numbers(lines, f"tests[{test!r}][{path!r}]"))
+            for path, lines in json_object(ran, f"tests[{test!r}]").items()
+        }
+        for test, ran in data.items()
+    }

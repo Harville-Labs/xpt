@@ -34,7 +34,7 @@ from xpt.record import (
     state_directory,
     versioned,
 )
-from xpt.trace import Lines
+from xpt.trace import Lines, parse_files, parse_tests
 from xpt.value import Json
 
 MAP = "map.json"
@@ -118,7 +118,7 @@ def merge(root: Path, run: str, commit: str | None, *, keep: bool) -> None:
             for part in parts:
                 data = _read(root, part)
                 files |= set(_strings(data.get("files"), "files"))
-                tests |= _tests(json_object(data.get("tests"), "tests"))
+                tests |= parse_tests(json_object(data.get("tests"), "tests"))
             hashes = {p: sha for p in sorted(files) if (sha := _file_digest(root / p)) is not None}
             stored = {
                 "schema_version": SCHEMA_VERSION,
@@ -146,14 +146,11 @@ def load(root: Path) -> Map | None:
         commit = data.get("commit")
         if commit is not None and not isinstance(commit, str):
             raise ValueError(f"commit must be a string or null, got {commit!r}.")
-        files = json_object(data.get("files"), "files")
-        for name, sha in files.items():
-            if not isinstance(sha, str):
-                raise ValueError(f"files[{name!r}] must be a string, got {sha!r}.")
-        tests = _tests(json_object(data.get("tests"), "tests"))
+        files = parse_files(json_object(data.get("files"), "files"))
+        tests = parse_tests(json_object(data.get("tests"), "tests"))
     except ValueError as error:
         raise RecordError(f"{DIRECTORY}/{MAP}: {error}") from error
-    return Map(commit, {p: str(s) for p, s in files.items()}, tests)
+    return Map(commit, files, tests)
 
 
 def _read(root: Path, path: Path) -> dict[str, object]:
@@ -167,21 +164,6 @@ def _strings(data: object, name: str) -> list[str]:
     if not isinstance(data, list) or not all(isinstance(p, str) for p in data):
         raise ValueError(f"{name} must be a list of paths.")
     return [str(p) for p in data]
-
-
-def _tests(data: dict[str, object]) -> dict[str, Lines]:
-    tests: dict[str, Lines] = {}
-    for test, ran in data.items():
-        found: dict[str, frozenset[int]] = {}
-        for path, lines in json_object(ran, f"tests[{test!r}]").items():
-            valid = isinstance(lines, list) and all(
-                isinstance(n, int) and not isinstance(n, bool) for n in lines
-            )
-            if not valid:
-                raise ValueError(f"tests[{test!r}][{path!r}] must be a list of line numbers.")
-            found[path] = frozenset(lines)
-        tests[test] = found
-    return tests
 
 
 def affected(root: Path, since: str | None = None) -> Affected:

@@ -10,13 +10,15 @@ from pathlib import Path
 from xpt.site import CallSite, Unlocatable, short_ids, site_id
 
 PRELUDE = """\
-from xpt.site import call_site
+import sys
+
+from xpt.site import locate
 
 SITES = []
 
 
 def expect(*args, **kwargs):
-    SITES.append(call_site(1, ROOT))
+    SITES.append(locate(sys._getframe(1), ROOT))
 """
 
 PRELUDE_LINES = PRELUDE.count("\n")
@@ -205,7 +207,7 @@ def test_depth_one_from_a_helper_names_the_helpers_caller(tmp_path: Path):
         tmp_path,
         """
         def check(value, expected):
-            SITES.append(call_site(1, ROOT))
+            SITES.append(locate(sys._getframe(1), ROOT))
 
         def test_uses_helper():
             check(1, [1])
@@ -369,7 +371,7 @@ def test_a_helper_call_and_an_expect_call_at_the_same_ordinal_have_different_ids
         tmp_path,
         """
         def check(value):
-            SITES.append(call_site(1, ROOT))
+            SITES.append(locate(sys._getframe(1), ROOT))
 
         def test_both():
             check(1)

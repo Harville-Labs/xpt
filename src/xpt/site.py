@@ -6,7 +6,6 @@ import itertools
 import json
 import linecache
 import re
-import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -57,15 +56,6 @@ class WithItem:
 
 
 Frame = FrameType | WithItem
-
-
-def call_site(depth: int, root: Path) -> CallSite | Unlocatable:
-    """Identify a call on the stack.
-
-    Depth 0 is the call to `call_site` itself, and depth 1 is the call to the function that
-    called `call_site`, which is what `expect()` identifies.
-    """
-    return locate(sys._getframe(depth + 1), root)
 
 
 def locate(frame: Frame, root: Path) -> CallSite | Unlocatable:

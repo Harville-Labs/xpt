@@ -14,7 +14,7 @@ import sys
 import sysconfig
 import threading
 import traceback
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import BuiltinFunctionType, FrameType, FunctionType, MethodType, ModuleType
@@ -226,16 +226,27 @@ def run(command: Sequence[str], verbose: int = 0) -> int:
     env = dict(os.environ)
     env[ENV] = _MODES.get(verbose, "full")
     if verbose < 2:
-        given = env.get("PYTHONPATH")
-        env["PYTHONPATH"] = os.pathsep.join([str(STARTUP), *([given] if given else [])])
+        env["PYTHONPATH"] = startup_path(env)
+    return run_child(command, env)[0]
+
+
+def startup_path(env: Mapping[str, str]) -> str:
+    given = env.get("PYTHONPATH")
+    return os.pathsep.join([str(STARTUP), *([given] if given else [])])
+
+
+def run_child(
+    command: Sequence[str], env: Mapping[str, str], stdout: Any = None
+) -> tuple[int, bytes | None]:
     try:
-        code = subprocess.run(list(command), env=env, check=False).returncode
+        done = subprocess.run(list(command), env=env, stdout=stdout, check=False)
     except OSError as error:
         print(f"xpt: error: could not run {command[0]}: {error.strerror or error}", file=sys.stderr)
-        return 127
+        return 127, None
     except KeyboardInterrupt:
-        return 130
-    return 128 - code if code < 0 else code
+        return 130, None
+    code = done.returncode
+    return 128 - code if code < 0 else code, done.stdout
 
 
 def notice(error: BaseException) -> str:

@@ -29,7 +29,15 @@ from xpt.record import SCHEMA_VERSION, new_run_id, state_directory
 from xpt.report import MAX_CHANGES, MAX_CHARS, cut, show
 from xpt.serialize import serialize
 from xpt.summary import limits
-from xpt.traceback import STARTUP, Hooks, collapse, placeholder, project_root, visible_locals
+from xpt.traceback import (
+    Hooks,
+    collapse,
+    placeholder,
+    project_root,
+    run_child,
+    startup_path,
+    visible_locals,
+)
 from xpt.value import InvalidValue, Json, Value, from_json, to_json
 
 ENV = "XPT_PROBE"
@@ -302,8 +310,7 @@ def probe(
     }
     env = dict(os.environ)
     env[ENV] = json.dumps(config)
-    given = env.get("PYTHONPATH")
-    env["PYTHONPATH"] = os.pathsep.join([str(STARTUP), *([given] if given else [])])
+    env["PYTHONPATH"] = startup_path(env)
     code = _run(command, env, as_json)
     header: dict[str, Json] = {
         "schema_version": SCHEMA_VERSION,
@@ -339,16 +346,10 @@ def _run(command: Sequence[str], env: dict[str, str], as_json: bool) -> int:
             stdout = sys.stderr.fileno()
         except (AttributeError, OSError, ValueError):
             stdout = subprocess.PIPE
-    try:
-        done = subprocess.run(list(command), env=env, stdout=stdout, check=False)
-    except OSError as error:
-        print(f"xpt: error: could not run {command[0]}: {error.strerror or error}", file=sys.stderr)
-        return 127
-    except KeyboardInterrupt:
-        return 130
-    if isinstance(done.stdout, bytes):
-        sys.stderr.write(done.stdout.decode("utf-8", "replace"))
-    return 128 - done.returncode if done.returncode < 0 else done.returncode
+    code, out = run_child(command, env, stdout)
+    if isinstance(out, bytes):
+        sys.stderr.write(out.decode("utf-8", "replace"))
+    return code
 
 
 def merge(parts: Path, target: Path, header: dict[str, Json]) -> Path:

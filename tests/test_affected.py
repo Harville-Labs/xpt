@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 from cli_support import xpt
 
-from xpt.affected import NO_MAP
+from xpt.affected import NO_MAP, load
 from xpt.changes import Hunk, parse
+from xpt.record import RecordError
 
 SHOP = """\
 TAX = 0.0
@@ -330,3 +331,22 @@ def test_running_everything_passes_no_ids(
     ran = xpt(capfd, "affected", "--", sys.executable, "-c", ARGV)
     assert ran.code == 3
     assert ran.out.splitlines() == [f"Run every test: {NO_MAP}.", "[]"]
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ({"files": {"a.py": 1}, "tests": {}}, "files['a.py'] must be a string, got 1."),
+        (
+            {"files": {}, "tests": {"t": {"a.py": [True]}}},
+            "tests['t']['a.py'] must be a list of line numbers.",
+        ),
+    ],
+)
+def test_a_malformed_map_names_the_bad_entry(tmp_path: Path, data: dict, message: str):
+    (tmp_path / ".xpt").mkdir()
+    stored = {"schema_version": 1, "commit": None, **data}
+    (tmp_path / ".xpt" / "map.json").write_text(json.dumps(stored), encoding="utf-8")
+    with pytest.raises(RecordError) as info:
+        load(tmp_path)
+    assert str(info.value) == f".xpt/map.json: {message}"

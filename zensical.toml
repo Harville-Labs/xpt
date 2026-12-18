@@ -22,10 +22,6 @@ nav = [
     { "JSON output" = "json.md" },
     { "Python API" = "api.md" },
   ] },
-  { "Background" = [
-    { "Design" = "design.md" },
-    { "Prior art" = "research.md" },
-  ] },
 ]
 
 [project.theme]

@@ -67,6 +67,5 @@ The next run passes.
 - [expect()](expect.md) covers what values xpt can record and compare.
 - [Reviewing failures](review.md) covers `failures`, `show`, `accept`, `reject`, `--expect-create`, and `--expect-accept`.
 - [Coding agents](agents.md) has a snippet to paste into your `AGENTS.md`.
-- [Design](design.md) explains why xpt works the way it does.
 
 The site is also published as plain Markdown for language models. [llms.txt](llms.txt) indexes every page, and [llms-full.txt](llms-full.txt) holds all of them in one file. Each page is also available at its own path with a `.md` extension.

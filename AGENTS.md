@@ -1,6 +1,6 @@
 # AGENTS.md
 
-xpt is an inline expect-testing library for Python. Plans are GitHub issues on `Harville-Labs/xpt`. `docs/design.md` explains the core decisions.
+xpt is an inline expect-testing library for Python. Plans are GitHub issues on `Harville-Labs/xpt`.
 
 ## Check
 

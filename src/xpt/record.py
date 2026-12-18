@@ -347,6 +347,14 @@ def json_str(data: dict[str, object], key: str) -> str:
     return value
 
 
+def line_numbers(data: object, name: str) -> list[int]:
+    if not isinstance(data, list) or not all(
+        isinstance(n, int) and not isinstance(n, bool) for n in data
+    ):
+        raise ValueError(f"{name} must be a list of line numbers.")
+    return [int(n) for n in data]
+
+
 def json_int(data: dict[str, object], key: str) -> int:
     value = data.get(key)
     if not isinstance(value, int) or isinstance(value, bool):

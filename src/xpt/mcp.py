@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
 
-from xpt import cli, convert, init
+from xpt import commands, convert, init
 from xpt.accept import AcceptError
 from xpt.record import SCHEMA_VERSION, RecordError
 
@@ -32,7 +32,7 @@ METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 
-_ERRORS = (cli.UsageError, RecordError, AcceptError, convert.ConvertError, init.InitError)
+_ERRORS = (commands.UsageError, RecordError, AcceptError, convert.ConvertError, init.InitError)
 
 INSTRUCTIONS = (
     "xpt records failed expect() calls when the tests run. xpt_failures lists them with "
@@ -56,7 +56,7 @@ class Tool:
     title: str
     description: str
     command: str
-    handler: cli.Command
+    handler: commands.Command
     params: dict[str, Param]
     required: tuple[str, ...] = ()
     read_only: bool = True
@@ -110,7 +110,7 @@ TOOLS = {
             "List the failed expect() call sites of a run, with their diffs. Same object as "
             "xpt failures --json.",
             "failures",
-            cli.failures,
+            commands.failures,
             {"run": _RUN},
         ),
         Tool(
@@ -118,7 +118,7 @@ TOOLS = {
             "Show a call site",
             "Show one call site with its function and tests. Same object as xpt show --json.",
             "show",
-            cli.show,
+            commands.show,
             {
                 "id": Param("string", "A call site id from xpt_failures."),
                 "run": _RUN,
@@ -134,7 +134,7 @@ TOOLS = {
             "of ids, all, or missing. Stale, suspect, and flaky values are refused unless force "
             "is true. Same object as xpt accept --json.",
             "accept",
-            cli.accept_command,
+            commands.accept_command,
             {
                 "ids": Param("array", _IDS),
                 "all": Param("boolean", "Every acceptable call site that was not rejected."),
@@ -155,7 +155,7 @@ TOOLS = {
             "Record actual values as bugs, so they are never offered for acceptance. Same "
             "object as xpt reject --json.",
             "reject",
-            cli.reject,
+            commands.reject,
             {"ids": Param("array", _IDS, min_items=1), "run": _RUN},
             required=("ids",),
             read_only=False,
@@ -165,7 +165,7 @@ TOOLS = {
             "List runs",
             "List recorded runs, newest first. Same object as xpt runs --json.",
             "runs",
-            cli.runs,
+            commands.runs,
             {},
         ),
         Tool(
@@ -174,7 +174,7 @@ TOOLS = {
             "List call sites whose values changed between stored runs with no source change. "
             "Same object as xpt flaky --json.",
             "flaky",
-            cli.flaky_command,
+            commands.flaky_command,
             {},
         ),
     )

@@ -155,3 +155,13 @@ def test_a_malformed_trace_names_its_file(tmp_path: Path, data: object):
     (run_dir / "main.trace.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(RecordError, match=rf"\.xpt/runs/{RUN}/main\.trace\.json: "):
         trace.load(tmp_path, RUN)
+
+
+def test_a_malformed_trace_names_the_bad_entry(tmp_path: Path):
+    run_dir = tmp_path / ".xpt" / "runs" / RUN
+    run_dir.mkdir(parents=True)
+    stored = {"schema_version": 1, "files": {}, "tests": {"t": {"a.py": ["1"]}}}
+    (run_dir / "main.trace.json").write_text(json.dumps(stored), encoding="utf-8")
+    with pytest.raises(RecordError) as info:
+        trace.load(tmp_path, RUN)
+    assert str(info.value).endswith(": tests['t']['a.py'] must be a list of line numbers.")

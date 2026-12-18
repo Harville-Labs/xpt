@@ -1,6 +1,7 @@
 """`xpt coverage` lists the changed lines no test ran, grouped by function, from a pytest run
 it traces or from coverage.py's data file, in a fixture repository."""
 
+import json
 import os
 import shutil
 import sqlite3
@@ -376,3 +377,13 @@ def test_from_coverage_reads_real_coverage_data(
 def test_executable_lines_leave_out_blank_lines_comments_and_else():
     code = compile("if x:\n    # c\n\n    y = 1\nelse:\n    y = 2\n", "a.py", "exec")
     assert uncovered.executable(code)[0] == {1, 4, 6}
+
+
+def test_malformed_traced_lines_name_the_file_and_the_entry(tmp_path: Path):
+    stored = {"schema_version": 1, "root": str(tmp_path), "lines": {"a.py": ["1"]}, "imported": []}
+    (tmp_path / "1.json").write_text(json.dumps(stored), encoding="utf-8")
+    with pytest.raises(uncovered.CoverageError) as info:
+        uncovered.load(tmp_path, tmp_path)
+    assert str(info.value) == (
+        "the traced lines in 1.json are malformed: lines['a.py'] must be a list of line numbers."
+    )

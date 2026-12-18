@@ -32,7 +32,7 @@ from typing import Literal
 
 from xpt import sources
 from xpt.changes import Changes, function_at
-from xpt.record import SCHEMA_VERSION, json_object, versioned
+from xpt.record import SCHEMA_VERSION, json_object, line_numbers, versioned
 from xpt.report import MAX_CHANGES, MAX_CHARS, cut
 from xpt.value import Json
 
@@ -203,7 +203,9 @@ def load(directory: Path, root: Path) -> Executed | None:
             base = Path(_string(data.get("root"), "root"))
             for name, found in json_object(data.get("lines"), "lines").items():
                 if (relative := sources.project_file(root, str(base / name))) is not None:
-                    lines.setdefault(relative, set()).update(_numbers(found, name))
+                    lines.setdefault(relative, set()).update(
+                        line_numbers(found, f"lines[{name!r}]")
+                    )
             for name in _strings(data.get("imported"), "imported"):
                 if (relative := sources.project_file(root, str(base / name))) is not None:
                     imported.add(relative)
@@ -222,14 +224,6 @@ def _strings(value: object, name: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ValueError(f"{name} must be a list of strings.")
     return [str(v) for v in value]
-
-
-def _numbers(value: object, name: str) -> list[int]:
-    if not isinstance(value, list) or not all(
-        isinstance(n, int) and not isinstance(n, bool) for n in value
-    ):
-        raise ValueError(f"lines[{name!r}] must be a list of line numbers.")
-    return [int(n) for n in value]
 
 
 def run(command: Sequence[str], root: Path) -> tuple[int, Executed]:

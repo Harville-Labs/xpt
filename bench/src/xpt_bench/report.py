@@ -49,9 +49,6 @@ class Group:
     wall_s: Spread | None
     judge: Spread | None
 
-    def rate(self, count: int) -> float:
-        return count / self.n if self.n else 0.0
-
 
 @dataclass(frozen=True)
 class Verdict:

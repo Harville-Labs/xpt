@@ -3,292 +3,34 @@ from __future__ import annotations
 import argparse
 import io
 import json
-import os
-import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
 
-from xpt import (
-    affected,
-    apiview,
-    convert,
-    decisions,
-    env,
-    flaky,
-    init,
-    probe,
-    render,
-    trace,
-    traceback,
-    uncovered,
+from xpt import affected, apiview, convert, init, probe, traceback, uncovered
+from xpt.accept import AcceptError
+from xpt.commands import (
+    Command,
+    Output,
+    UsageError,
+    accept_command,
+    affected_command,
+    api_command,
+    clean,
+    command_argv,
+    convert_command,
+    coverage_command,
+    env_command,
+    failures,
+    flaky_command,
+    init_command,
+    reject,
+    runs,
+    show,
 )
-from xpt.accept import AcceptError, AcceptResult, accept, lock
-from xpt.changed import ChangedCode, Diff, changed_code
-from xpt.changes import GitError, changes
-from xpt.group import Group, group, missing, pick
-from xpt.record import (
-    DIRECTORY,
-    SCHEMA_VERSION,
-    RecordError,
-    latest_run,
-    load_run,
-    run_ids,
-)
-from xpt.site import CallSite, SiteKey, short_ids
-from xpt.value import Json
-from xpt.verify import accepted_tests, rerun
-
-
-class UsageError(Exception):
-    pass
-
-
-@dataclass(frozen=True, slots=True)
-class Output:
-    """A command's result in both forms, and its exit code."""
-
-    code: int
-    lines: list[str]
-    data: dict[str, Json]
-
-
-Command = Callable[[argparse.Namespace, Path], Output]
-
-
-@dataclass(frozen=True, slots=True)
-class _Run:
-    id: str
-    groups: tuple[Group, ...]
-    run_option: str
-
-
-def _load(root: Path, run: str | None) -> _Run:
-    groups = decisions.mark(group(load_run(root, run)), decisions.load_rejections(root))
-    id = run or latest_run(root)
-    groups = flaky.mark(groups, flaky.find(flaky.load_history(root), id))
-    return _Run(id, groups, f" --run {run}" if run else "")
-
-
-def _pick(run: _Run, ids: Sequence[str]) -> list[Group]:
-    chosen, unknown = pick(run.groups, ids)
-    if unknown:
-        raise UsageError(
-            f"no group {', '.join(unknown)} in run {run.id}. Run xpt failures to list the ids."
-        )
-    return chosen
-
-
-def failures(args: argparse.Namespace, root: Path) -> Output:
-    run = _load(root, args.run)
-    return Output(
-        1 if run.groups else 0,
-        render.failures_lines(run.id, run.groups, run.run_option),
-        {"run": run.id, "groups": [render.group_json(g) for g in run.groups]},
-    )
-
-
-def _changed(
-    root: Path, run: _Run, groups: Sequence[Group], since: str | None
-) -> dict[str, ChangedCode]:
-    """The changed code each group's tests ran, by group id. git runs only when the run
-    has a trace."""
-    found = trace.load(root, run.id)
-    diff: Diff = GitError("no trace")
-    if found is not None:
-        try:
-            diff = changes(root, since)
-        except GitError as error:
-            diff = error
-    return {g.id: changed_code(root, found, g.tests, diff) for g in groups if g.id is not None}
-
-
-def show(args: argparse.Namespace, root: Path) -> Output:
-    run = _load(root, args.run)
-    [g] = _pick(run, [args.id])
-    changed = _changed(root, run, [g], args.since).get(g.id or "")
-    data = render.group_json(g)
-    if changed is not None:
-        data["changed_code"] = render.changed_json(changed)
-    return Output(
-        0,
-        render.show_lines(g, args.full, run.run_option, changed),
-        {"run": run.id, "group": data},
-    )
-
-
-def accept_command(args: argparse.Namespace, root: Path) -> Output:
-    chosen = [bool(args.ids), args.all, args.missing].count(True)
-    if chosen == 0:
-        raise UsageError(
-            "xpt accept needs ids, --missing, or --all. Nothing was accepted. "
-            "Run xpt failures to list the ids."
-        )
-    if chosen > 1:
-        raise UsageError("give ids, --missing, or --all, not more than one.")
-    if args.verify and args.dry_run:
-        raise UsageError(
-            "--verify reruns the tests after writing, so it can't be used with --dry-run."
-        )
-    run = _load(root, args.run)
-    if args.all:
-        groups, target = [g for g in run.groups if not g.rejected], "--all"
-    elif args.missing:
-        groups, target = missing(run.groups), "--missing"
-    else:
-        groups, target = _pick(run, args.ids), " ".join(args.ids)
-    if args.force:
-        target += " --force"
-    data: dict[str, Json] = {"run": run.id, "dry_run": args.dry_run}
-    if not groups:
-        empty = render.accept_json(AcceptResult((), ()))
-        return Output(0, [f"Nothing to accept in run {run.id}."], data | empty)
-    changed = _changed(root, run, groups, args.since)
-    result = accept(root, groups, dry_run=args.dry_run, force=args.force)
-    written = all(o.status in ("accepted", "already_accepted") for o in result.outcomes)
-    lines = render.accept_lines(
-        result, args.dry_run, run.run_option, target, verified=args.verify, changed=changed
-    )
-    data |= render.accept_json(result, changed)
-    if not args.verify:
-        return Output(0 if written else 1, lines, data)
-    checked = rerun(root, accepted_tests(result.outcomes))
-    code = 0 if written and checked.passed is not False else 1
-    return Output(
-        code, lines + render.rerun_lines(checked), data | {"verify": render.rerun_json(checked)}
-    )
-
-
-def reject(args: argparse.Namespace, root: Path) -> Output:
-    run = _load(root, args.run)
-    outcomes = decisions.reject(root, run.id, _pick(run, args.ids))
-    return Output(
-        1 if any(o.status == "skipped" for o in outcomes) else 0,
-        render.reject_lines(outcomes),
-        {"run": run.id, "outcomes": [render.outcome_json(o) for o in outcomes]},
-    )
-
-
-def runs(args: argparse.Namespace, root: Path) -> Output:
-    recorded = run_ids(root)
-    latest = latest_run(root) if (root / DIRECTORY / "latest").is_file() else None
-    every = sorted({*recorded, *([latest] if latest else [])}, reverse=True)
-    rows = [(r, r == latest, len(group(load_run(root, r))) if r in recorded else 0) for r in every]
-    return Output(
-        0,
-        render.runs_lines(rows),
-        {"runs": [{"id": r, "latest": latest, "failures": n} for r, latest, n in rows]},
-    )
-
-
-def flaky_command(args: argparse.Namespace, root: Path) -> Output:
-    history = flaky.load_history(root)
-    found: dict[SiteKey, tuple[CallSite, tuple[flaky.Volatile, ...]]] = {}
-    for key, seen in history.items():
-        last = seen[-1]
-        if paths := flaky.volatile(history, key, last.run):
-            found[key] = (last.site, paths)
-    ids = short_ids(s.site for seen in history.values() for s in seen)
-    sites = sorted(
-        ((ids[key], site, paths) for key, (site, paths) in found.items()),
-        key=lambda s: (s[1].path, s[1].line, s[1].ordinal),
-    )
-    runs = run_ids(root)
-    return Output(
-        1 if sites else 0,
-        render.flaky_sites_lines(sites, len(runs)),
-        {
-            "runs": list(runs),
-            "sites": [render.flaky_site_json(*s) for s in sites],
-        },
-    )
-
-
-def clean(args: argparse.Namespace, root: Path) -> Output:
-    directory = root / DIRECTORY
-    if not directory.is_dir():
-        return Output(0, ["Nothing to clean, .xpt/ does not exist."], {"removed": False})
-    with lock(directory / "accept.lock"):
-        shutil.rmtree(directory)
-    return Output(0, ["Removed .xpt/."], {"removed": True})
-
-
-def init_command(args: argparse.Namespace, root: Path) -> Output:
-    result = init.init(root, init.probe(), os.environ, dry_run=args.dry_run, mcp=args.mcp)
-    return Output(
-        0 if all(c.ok for c in result.checks) else 1,
-        init.lines(result, args.dry_run),
-        init.to_json(result, args.dry_run),
-    )
-
-
-def convert_command(args: argparse.Namespace, root: Path) -> Output:
-    result = convert.convert(root, args.paths, dry_run=args.dry_run)
-    retry = " ".join(["xpt convert", *(p.as_posix() for p in args.paths)])
-    return Output(
-        0,
-        convert.lines(result, args.dry_run, retry),
-        convert.to_json(result, args.dry_run),
-    )
-
-
-def env_command(args: argparse.Namespace, root: Path) -> Output:
-    return Output(*env.command(root, args.name, os.environ))
-
-
-def api_command(args: argparse.Namespace, root: Path) -> Output:
-    result = apiview.listing(
-        args.target, args.depth, args.grep, args.limit, use_import=args.use_import
-    )
-    return Output(0, apiview.lines(result), apiview.to_json(result))
-
-
-def coverage_command(args: argparse.Namespace, root: Path) -> Output:
-    command = list(args.argv[1:] if args.argv[:1] == ["--"] else args.argv)
-    if args.from_coverage is not None and command:
-        raise UsageError(
-            "--from-coverage reads coverage.py's data and runs nothing, so give no command."
-        )
-    if args.from_coverage is None and not command:
-        raise UsageError(
-            "xpt coverage needs a pytest command, as in xpt coverage -- pytest, "
-            "or --from-coverage to read coverage.py's .coverage file."
-        )
-    root = root.resolve()
-    try:
-        diff = changes(root, args.since)
-    except GitError as error:
-        raise UsageError(
-            f"xpt coverage reports changed lines from git, and {error}. "
-            "Run it inside a git repository with git installed."
-        ) from None
-    files = uncovered.changed_files(root, diff)
-    source: uncovered.Source = "xpt" if args.from_coverage is None else "coverage.py"
-    tests: int | None = None
-    stale: list[str] = []
-    if not files:
-        executed = uncovered.Executed({})
-    elif args.from_coverage is None:
-        tests, executed = uncovered.run(command, root)
-    else:
-        data = args.from_coverage if args.from_coverage.is_absolute() else root / args.from_coverage
-        executed = uncovered.read_coverage_py(data, root)
-        stale = uncovered.edited_after(root, files, data.stat().st_mtime)
-    found = uncovered.report(files, executed, diff.since, source, tests=tests, stale=stale)
-    code = 1 if found.not_run or tests else 0
-    return Output(code, uncovered.lines(found, full=args.full), uncovered.to_json(found))
-
-
-def affected_command(args: argparse.Namespace, root: Path) -> Output:
-    result = affected.affected(root, args.since)
-    data = affected.to_json(result)
-    lines = affected.lines(result)
-    if result.everything is None and result.tests:
-        lines.append("Next: xpt affected -- pytest")
-    return Output(0, lines, data)
+from xpt.record import SCHEMA_VERSION, RecordError
 
 
 def _affected_run(args: argparse.Namespace, command: list[str]) -> int:
@@ -312,10 +54,6 @@ def _affected_run(args: argparse.Namespace, command: list[str]) -> int:
         return subprocess.run([*command, *tests], cwd=root, check=False).returncode
     except OSError as error:
         raise UsageError(f"can't run {command[0]}: {error.strerror or error}") from None
-
-
-def _command(argv: Sequence[str]) -> list[str]:
-    return list(argv[1:] if argv[:1] == ["--"] else argv)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -460,7 +198,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _run(argv: Sequence[str], verbose: int) -> int:
-    command = _command(argv)
+    command = command_argv(argv)
     if not command:
         raise UsageError("xpt run needs a command, as in xpt run -- python app.py.")
     return traceback.run(command, verbose)
@@ -477,7 +215,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = _parser().parse_args(argv)
         if args.command == "run":
             return _run(args.argv, args.verbose)
-        if args.command == "affected" and (command := _command(args.argv)):
+        if args.command == "affected" and (command := command_argv(args.argv)):
             return _affected_run(args, command)
         if args.command == "mcp":
             from xpt import mcp

@@ -32,6 +32,8 @@ An accepted value is printed at the indentation of the call. Go files that were 
 
 ## TypeScript
 
+The npm package `@harville-labs/xpt` is not published yet.
+
 ```ts
 import { expect } from "@harville-labs/xpt";
 import { test } from "vitest";
@@ -47,6 +49,10 @@ It works in Vitest and `bun test`. If a file also needs the runner's own `expect
 Values compare like `toStrictEqual`: `undefined`, `0` and `-0`, and values of different types all differ. xpt records JSON values, `undefined`, `bigint`, `Date`, `Map`, `Set`, `RegExp`, typed arrays, and the built-in errors by name and message. It refuses functions, symbols, class instances such as `Buffer`, arrays with holes, errors with a `cause` or other fields, and values that contain themselves. Expect a field or a plain copy of those.
 
 ## Go
+
+```sh
+go get github.com/Harville-Labs/xpt/go
+```
 
 ```go
 import "github.com/Harville-Labs/xpt/go"
@@ -64,6 +70,12 @@ A nil slice or map differs from an empty one. Times compare as instants and are 
 Go reports only the line of a call, so put one `xpt.Expect` on a line.
 
 ## Rust
+
+The crate is not on crates.io yet. Install it from the repository:
+
+```sh
+cargo add --dev xpt --git https://github.com/Harville-Labs/xpt
+```
 
 ```rust
 use xpt::{expect, expect_file};

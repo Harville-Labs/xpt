@@ -3,6 +3,8 @@ import sys
 
 import pytest
 
+pytestmark = pytest.mark.usefixtures("child_environment")
+
 SUITE = """\
 import logging
 import warnings
@@ -61,13 +63,6 @@ COUNTS = re.compile(
     r"|no tests ran).* in [\d.]+s"
 )
 TIMES = re.compile(r"\d+\.\d+s\b")
-
-
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
 
 
 def pytest_run(pytester: pytest.Pytester, *args: str, stdin: bytes = b"") -> pytest.RunResult:
@@ -188,17 +183,15 @@ def test_xdist_status_and_plugin_summaries_reach_the_terminal(pytester: pytest.P
     pytester.makepyfile(test_suite=SUITE)
     pytester.makeconftest(PLUGIN)
     result = pytest_run(pytester, "-n", "2", "-p", "no:cacheprovider")
-    result.stdout.fnmatch_lines(
-        [
-            "plugin header line",
-            "2 workers [6 items]",
-            "*- plugin summary -*",
-            "plugin saw 2 passed and 1 failed",
-            "*= plugin section =*",
-            "plugin writer line",
-            "FAILED test_suite.py::test_fail  test_suite.py:13",
-        ]
-    )
+    result.stdout.fnmatch_lines([
+        "plugin header line",
+        "2 workers [6 items]",
+        "*- plugin summary -*",
+        "plugin saw 2 passed and 1 failed",
+        "*= plugin section =*",
+        "plugin writer line",
+        "FAILED test_suite.py::test_fail  test_suite.py:13",
+    ])
 
 
 def test_pytest_sugar_keeps_the_terminal_when_it_is_on(pytester: pytest.Pytester):
@@ -247,14 +240,12 @@ def test_a_broken_report_falls_back_to_pytest_with_one_line(
     pytester.makepyfile(test_suite=SUITE)
     pytester.makeconftest(conftest)
     result = pytest_run(pytester, "-p", "no:cacheprovider")
-    result.stdout.fnmatch_lines(
-        [
-            "*= FAILURES =*",
-            "*= short test summary info =*",
-            "FAILED test_suite.py::test_fail - assert 1 == 2",
-            "*= 1 failed, 2 passed, 1 skipped, 1 xfailed, 1 xpassed, 1 warning in *",
-        ]
-    )
+    result.stdout.fnmatch_lines([
+        "*= FAILURES =*",
+        "*= short test summary info =*",
+        "FAILED test_suite.py::test_fail - assert 1 == 2",
+        "*= 1 failed, 2 passed, 1 skipped, 1 xfailed, 1 xpassed, 1 warning in *",
+    ])
     notices = [line for line in result.outlines if line.startswith("xpt: ")]
     assert notices == [
         f"xpt: the xpt report failed ({error}), so this is pytest's report. Please report it "

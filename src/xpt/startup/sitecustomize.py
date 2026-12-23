@@ -24,12 +24,11 @@ def _chain() -> None:
     sys.path[:] = [p for p in sys.path if os.path.abspath(p or os.curdir) != here]
     mine = sys.modules.pop(__name__)
     try:
-        import sitecustomize  # noqa: F401  # the one this file shadows
+        import sitecustomize
     except ImportError as error:
         if error.name != "sitecustomize":
             raise
     finally:
-        # The import system reads this file's module back from sys.modules after it runs.
         sys.modules.setdefault(__name__, mine)
 
 
@@ -63,11 +62,9 @@ def _install() -> None:
             hooks.threadhook(args)
 
     sys.excepthook = excepthook
-    # threading copies _thread._excepthook when it is first imported, so setting it here
-    # covers threads without importing threading at startup.
     _thread._excepthook = threadhook
     if "threading" in sys.modules:
-        sys.modules["threading"].excepthook = threadhook  # ty: ignore[missing-attribute]
+        setattr(sys.modules["threading"], "excepthook", threadhook)
 
 
 def _probe(config: str) -> None:

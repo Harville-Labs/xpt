@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from cli_support import xpt
+from expect_support import failure
 from test_group import seen
 from test_record import finished, observation
 
@@ -17,12 +18,6 @@ from xpt.value import Dict, Int, Str, to_json
 
 def cases(*pairs: tuple[int, int]) -> Dict:
     return Dict(tuple((Int(k), Int(v)) for k, v in pairs))
-
-
-def failure(actual: object, expected: object, **how: object) -> str:
-    with pytest.raises(AssertionError) as info:
-        expect(actual, expected, **how)  # type: ignore
-    return str(info.value)
 
 
 def test_a_keyed_call_compares_against_its_own_case():
@@ -59,12 +54,10 @@ def test_the_record_holds_the_whole_dict_with_this_case_replaced(recorder):
 
 def test_failing_cases_merge_into_one_group_and_passing_cases_stay():
     base = cases((1, 2), (2, 4), (3, 6))
-    [g] = group(
-        [
-            seen("t.py::t[2]", key=Int(2), expected=base, actual=cases((1, 2), (2, 5), (3, 6))),
-            seen("t.py::t[3]", key=Int(3), expected=base, actual=cases((1, 2), (2, 4), (3, 7))),
-        ]
-    )
+    [g] = group([
+        seen("t.py::t[2]", key=Int(2), expected=base, actual=cases((1, 2), (2, 5), (3, 6))),
+        seen("t.py::t[3]", key=Int(3), expected=base, actual=cases((1, 2), (2, 4), (3, 7))),
+    ])
     assert (g.status, g.expected, g.actuals) == ("mismatch", base, (cases((1, 2), (2, 5), (3, 7)),))
     found = group_diff(g)
     assert found is not None
@@ -75,12 +68,10 @@ def test_failing_cases_merge_into_one_group_and_passing_cases_stay():
 
 
 def test_new_cases_alone_group_as_missing_so_expect_create_fills_them():
-    [g] = group(
-        [
-            seen("t.py::t[1]", status="missing", key=Int(1), expected=None, actual=cases((1, 2))),
-            seen("t.py::t[2]", status="missing", key=Int(2), expected=None, actual=cases((2, 4))),
-        ]
-    )
+    [g] = group([
+        seen("t.py::t[1]", status="missing", key=Int(1), expected=None, actual=cases((1, 2))),
+        seen("t.py::t[2]", status="missing", key=Int(2), expected=None, actual=cases((2, 4))),
+    ])
     assert (g.status, g.actuals) == ("missing", (cases((1, 2), (2, 4)),))
 
 
@@ -97,12 +88,10 @@ def test_a_new_case_beside_existing_ones_is_missing_and_shows_as_an_added_entry(
 
 
 def test_one_case_with_two_actual_values_is_a_conflict():
-    [g] = group(
-        [
-            seen("t.py::a", key=Int(1), expected=None, actual=cases((1, 2))),
-            seen("t.py::b", key=Int(1), expected=None, actual=cases((1, 3))),
-        ]
-    )
+    [g] = group([
+        seen("t.py::a", key=Int(1), expected=None, actual=cases((1, 2))),
+        seen("t.py::b", key=Int(1), expected=None, actual=cases((1, 3))),
+    ])
     assert g.status == "conflict"
     assert g.detail.startswith("calls disagree on the actual value for key=1. t.py::a got 2.")
 

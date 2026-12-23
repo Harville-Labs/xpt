@@ -3,13 +3,15 @@
 
 import ast
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 from cli_support import xpt
+from project_support import git
 
 from xpt.changes import Hunk, function_at, parse
+
+pytestmark = pytest.mark.usefixtures("git_environment")
 
 SHOP = """\
 TAX = 0.0
@@ -83,25 +85,6 @@ def test_function_at_names_the_innermost_function_with_its_class():
     assert function_at(tree, 7) is None
 
 
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "no-gitconfig"))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
-
-
-def git(root: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-        cwd=root,
-        check=True,
-        capture_output=True,
-    )
-
-
 @pytest.fixture
 def project(pytester: pytest.Pytester) -> pytest.Pytester:
     """A repository with SHOP and TESTS committed on main."""
@@ -166,20 +149,16 @@ def test_show_json_carries_the_hunks(project: pytest.Pytester, capsys: pytest.Ca
     assert group["changed_code"] == {
         "status": "ran",
         "since": "main",
-        "functions": [
-            {
-                "path": "shop.py",
-                "function": "total",
-                "hunks": [
-                    {
-                        "line": 5,
-                        "count": 1,
-                        "removed": ["    rate = 0.1"],
-                        "added": ["    rate = 0.2"],
-                    }
-                ],
-            }
-        ],
+        "functions": [{
+            "path": "shop.py",
+            "function": "total",
+            "hunks": [{
+                "line": 5,
+                "count": 1,
+                "removed": ["    rate = 0.1"],
+                "added": ["    rate = 0.2"],
+            }],
+        }],
         "stale": [],
         "note": "",
     }

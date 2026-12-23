@@ -1,9 +1,8 @@
 import ast
 import math
-import shutil
-import subprocess
 
 import pytest
+from expect_support import ruff_changes
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from values import Point, values
@@ -20,19 +19,6 @@ def source(obj: object, indent: int = 0, column: int | None = None) -> str:
 
 def evaluate(src: str) -> object:
     return eval(compile(ast.parse(src, mode="eval"), "<test>", "eval"), {"Point": Point})
-
-
-def ruff_changes(src: str) -> str:
-    ruff = shutil.which("ruff")
-    assert ruff, "ruff must be installed in the dev environment"
-    done = subprocess.run(
-        [ruff, "format", "--isolated", "--line-length", "100", "--diff", "-"],
-        input=src,
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-    )
-    return done.stdout
 
 
 @given(values)

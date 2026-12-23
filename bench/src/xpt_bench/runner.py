@@ -15,6 +15,7 @@ from pathlib import Path
 from xpt_bench import workspace
 from xpt_bench.agents import command, parse_output
 from xpt_bench.catalog import AgentSpec, Task, Variant
+from xpt_bench.environment import clean_env
 from xpt_bench.evaluate import evaluate
 from xpt_bench.runs import RUNS_FILE, Run, run_id
 
@@ -92,7 +93,7 @@ def execute(job: Job, sweep: Sweep) -> Run:
     logs = sweep.out / "runs" / job.id
     logs.mkdir(parents=True, exist_ok=True)
     base = Run(job.id, job.task.name, job.variant.name, job.agent.label, job.rep)
-    env = workspace.clean_env(sweep.cache, job.variant.env)
+    env = clean_env(sweep.cache, job.variant.env)
     if job.agent.kind == "codex":
         assert sweep.codex_home is not None, "a sweep with Codex agents needs codex_home"
         env["CODEX_HOME"] = str(sweep.codex_home)

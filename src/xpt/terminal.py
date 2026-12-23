@@ -17,7 +17,7 @@ from xpt.summary import Session, limits, report_json, report_lines
 
 try:
     from pytest import TerminalReporter
-except ImportError:  # pytest exports it from 8.4; older releases only have the private path.
+except ImportError:
     from _pytest.terminal import TerminalReporter
 
 CREATED = pytest.StashKey[AcceptResult]()

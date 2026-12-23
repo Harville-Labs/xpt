@@ -261,12 +261,9 @@ class Reader:
             return (Signature(_fields(node, keyword_only=bool(dataclass))),)
         if "TypedDict" in bases:
             return (
-                Signature(
-                    tuple(
-                        Param(p.name, "keyword_only", p.annotation, p.default)
-                        for p in _fields(node)
-                    )
-                ),
+                Signature(tuple(
+                    Param(p.name, "keyword_only", p.annotation, p.default) for p in _fields(node)
+                )),
             )
         real = [
             b for b in node.bases if last(ast.unparse(b)) not in _PLAIN_BASES and not _is_plain(b)
@@ -389,14 +386,12 @@ def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef) -> Signature:
     if a.vararg:
         params.append(Param(a.vararg.arg, "var_positional", _text(a.vararg.annotation)))
     for arg, d in zip(a.kwonlyargs, a.kw_defaults, strict=True):
-        params.append(
-            Param(
-                arg.arg,
-                "keyword_only",
-                _text(arg.annotation),
-                None if d is None else ast.unparse(d),
-            )
-        )
+        params.append(Param(
+            arg.arg,
+            "keyword_only",
+            _text(arg.annotation),
+            None if d is None else ast.unparse(d),
+        ))
     if a.kwarg:
         params.append(Param(a.kwarg.arg, "var_keyword", _text(a.kwarg.annotation)))
     return Signature(tuple(params), _text(node.returns))

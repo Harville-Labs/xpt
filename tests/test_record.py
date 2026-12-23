@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,7 +20,7 @@ SITE = CallSite("tests/test_a.py", "test_a", "expect", 0, "ab" * 32, 7)
 
 
 def observation(run: str, **changes: object) -> Observation:
-    fields: dict[str, object] = {
+    fields: dict[str, Any] = {
         "run": run,
         "test": "tests/test_a.py::test_a",
         "site": SITE,
@@ -29,7 +30,7 @@ def observation(run: str, **changes: object) -> Observation:
         "detail": "",
     }
     fields.update(changes)
-    return Observation(**fields)  # type: ignore
+    return Observation(**fields)
 
 
 def finished(root: Path, run: str, *observations: Observation) -> Recorder:
@@ -171,18 +172,16 @@ def test_a_record_with_a_bad_field_names_the_field(tmp_path: Path):
     assert message.endswith("main.jsonl:2: schema_version is 2, and this xpt reads version 1.")
     message = malformed(
         tmp_path / "b",
-        json.dumps(
-            {
-                "schema_version": 1,
-                "run": "r",
-                "test": "t",
-                "site": {"kind": "unlocatable", "reason": "r", "path": "p", "line": 1},
-                "status": "mismatch",
-                "expected": {"set": "no"},
-                "actual": 1,
-                "detail": "",
-            }
-        ),
+        json.dumps({
+            "schema_version": 1,
+            "run": "r",
+            "test": "t",
+            "site": {"kind": "unlocatable", "reason": "r", "path": "p", "line": 1},
+            "status": "mismatch",
+            "expected": {"set": "no"},
+            "actual": 1,
+            "detail": "",
+        }),
     )
     assert "main.jsonl:2: expected: unknown tagged value" in message
 

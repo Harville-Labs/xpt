@@ -54,14 +54,12 @@ def test_reject_json_lists_each_outcome(project: Path, capsys: pytest.CaptureFix
         "schema_version": 1,
         "command": "reject",
         "run": RUN,
-        "outcomes": [
-            {
-                "id": "aa26",
-                "site": {"path": "tests/test_a.py", "line": 12, "qualname": "test_b"},
-                "status": "rejected",
-                "reason": "",
-            }
-        ],
+        "outcomes": [{
+            "id": "aa26",
+            "site": {"path": "tests/test_a.py", "line": 12, "qualname": "test_b"},
+            "status": "rejected",
+            "reason": "",
+        }],
     }
 
 

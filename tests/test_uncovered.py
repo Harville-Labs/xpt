@@ -11,8 +11,9 @@ from pathlib import Path
 
 import pytest
 from cli_support import Ran, xpt
+from project_support import git
 
-from xpt import uncovered
+from xpt import environment, uncovered
 
 LOAD = """\
 def read_rows(rows):
@@ -58,24 +59,10 @@ PYTEST = (sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q")
 
 
 @pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv(uncovered.ENV, raising=False)
+def coverage_environment(git_environment: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(environment.COVERAGE, raising=False)
     monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "no-gitconfig"))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
-
-
-def git(root: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-        cwd=root,
-        check=True,
-        capture_output=True,
-    )
 
 
 @pytest.fixture

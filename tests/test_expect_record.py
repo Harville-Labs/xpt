@@ -16,9 +16,9 @@ from xpt.value import Int, Seq, Str
 HERE = Path(__file__).resolve()
 
 
-def fails(*args: object, **kwargs: Any) -> str:
+def fails(*args: Any, **kwargs: Any) -> str:
     with pytest.raises(AssertionError) as info:
-        expect(*args, **kwargs)  # type: ignore[arg-type]
+        expect(*args, **kwargs)
     return str(info.value)
 
 

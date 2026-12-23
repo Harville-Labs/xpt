@@ -114,7 +114,6 @@ func compact(data []byte) (json.RawMessage, error) {
 	return out.Bytes(), err
 }
 
-// same compares two recorded values, whatever their key order and the format of each float.
 func same(a, b json.RawMessage) bool {
 	x, errX := parsed(a)
 	y, errY := parsed(b)
@@ -161,7 +160,6 @@ func passed(t testing.TB, at position, expected json.RawMessage) {
 	}
 }
 
-// recorded reports whether `xpt test` has the failure and will fail for it.
 func recorded(t testing.TB, at position, seen observation) bool {
 	t.Helper()
 	ok, err := record(t.Name(), at, seen)
@@ -191,7 +189,6 @@ type position struct {
 	fileExists bool
 }
 
-// caller is the position of the test's call, two frames up from here.
 func caller() position {
 	pc, path, line, ok := runtime.Caller(2)
 	if !ok {
@@ -200,8 +197,6 @@ func caller() position {
 	return position{path: path, line: line, pkg: packageOf(runtime.FuncForPC(pc).Name())}
 }
 
-// packageOf returns the import path in a function name such as
-// "example.com/shop.(*Cart).Total.func1".
 func packageOf(function string) string {
 	slash := strings.LastIndexByte(function, '/') + 1
 	name, _, _ := strings.Cut(function[slash:], ".")

@@ -9,14 +9,14 @@ authors = [{ name = "Isaiah Harville" }]
 requires-python = ">=3.11"
 dependencies = []
 classifiers = [
-    "Development Status :: 1 - Planning",
-    "Framework :: Pytest",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-    "Topic :: Software Development :: Testing",
+  "Development Status :: 1 - Planning",
+  "Framework :: Pytest",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Testing",
 ]
 
 [project.urls]
@@ -35,19 +35,19 @@ build-backend = "uv_build"
 
 [dependency-groups]
 adapters = [
-    "attrs>=26.1.0",
-    "numpy>=2.4.6",
-    "pandas>=3.1.1",
-    "protobuf>=7.36.2",
-    "pydantic>=2.14.4",
-    "torch>=2.15.0",
+  "attrs>=26.1.0",
+  "numpy>=2.4.6",
+  "pandas>=3.1.1",
+  "protobuf>=7.36.2",
+  "pydantic>=2.14.4",
+  "torch>=2.15.0",
 ]
 dev = [
-    "pytest>=9",
-    "ruff>=0.14",
-    "ty>=0.0.1a0",
-    "hypothesis>=6",
-    "pytest-xdist>=3.8.0",
+  "pytest>=9",
+  "ruff>=0.14",
+  "ty>=0.0.1a0",
+  "hypothesis>=6",
+  "pytest-xdist>=3.8.0",
 ]
 
 [tool.uv.sources]
@@ -57,23 +57,6 @@ torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
-
-[tool.ruff]
-line-length = 100
-extend-exclude = ["docs/prototypes", "bench"]
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S102", "S301", "S302", "S307", "TID251"]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S307"]
-"src/xpt/probe.py" = ["S307"]
-"src/xpt/startup/_xpt_probe.py" = ["S307"]
-
-[tool.ruff.lint.flake8-tidy-imports.banned-api]
-"pickle".msg = "Recorded values are data. Rebuild them from the typed JSON tree in xpt.value."
-"marshal".msg = "Recorded values are data. Rebuild them from the typed JSON tree in xpt.value."
-"shelve".msg = "Recorded values are data. Rebuild them from the typed JSON tree in xpt.value."
 
 [tool.ty.src]
 exclude = ["docs/prototypes", "bench"]

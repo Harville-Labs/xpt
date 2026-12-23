@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -22,6 +21,7 @@ from types import CodeType, FrameType
 from typing import Any, NoReturn
 
 from xpt import frames
+from xpt.environment import PROBE, environment, inherited
 from xpt.probed import ProbeError, lines, load, to_data
 from xpt.record import SCHEMA_VERSION, new_run_id, state_directory
 from xpt.serialize import serialize
@@ -36,8 +36,6 @@ from xpt.traceback import (
 )
 from xpt.value import Json, to_json
 
-ENV = "XPT_PROBE"
-TRACER_ENV = "XPT_PROBE_TRACER"
 PROBES = "probes"
 KEEP_PROBES = 5
 MAX_HITS = 100
@@ -51,8 +49,6 @@ class Target:
     line: int
     when: str | None = None
 
-
-# ---- in the probed process ----------------------------------------------------------------
 
 _hooks: dict[str, Hooks] = {}
 
@@ -99,9 +95,6 @@ def _chain(frame: FrameType, root: str) -> list[Json]:
             )
         caller = caller.f_back
     return chain[::-1]
-
-
-# ---- in xpt probe -------------------------------------------------------------------------
 
 
 class _Parser(argparse.ArgumentParser):
@@ -235,10 +228,10 @@ def probe(
         "out": str(parts),
         "root": str(root),
         "home": str(Path(__file__).resolve().parent.parent),
-        "tracer": os.environ.get(TRACER_ENV, "auto"),
+        "tracer": environment().tracer,
     }
-    env = dict(os.environ)
-    env[ENV] = json.dumps(config)
+    env = inherited()
+    env[PROBE] = json.dumps(config)
     env["PYTHONPATH"] = startup_path(env)
     code = _run(command, env, as_json)
     header: dict[str, Json] = {

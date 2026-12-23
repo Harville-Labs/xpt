@@ -182,7 +182,7 @@ def _tagged(tag: object, payload: object) -> Value:
             fields = tuple((k, from_json(v)) for k, v in _fields(payload))
             if any(k == "*" and not (isinstance(v, Seq) and v.kind == "tuple") for k, v in fields):
                 raise InvalidValue(f'field "*" of {tag} holds positional arguments as a tuple')
-            from xpt import native  # native builds on this module's types
+            from xpt import native
 
             native.check(tag, fields)
             return Dataclass(tag, fields)

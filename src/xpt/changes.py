@@ -5,12 +5,13 @@ GitError with a one-line reason."""
 from __future__ import annotations
 
 import ast
-import os
 import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from xpt.environment import inherited
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 DEFAULT_BRANCHES = ("main", "master", "origin/main", "origin/master")
@@ -141,7 +142,7 @@ def _git(root: Path, *args: str, reason: str) -> str:
 
 
 def _run(root: Path, *args: str, reason: str) -> bytes:
-    env = os.environ | {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
+    env = inherited(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
     try:
         done = subprocess.run(
             ["git", *args],

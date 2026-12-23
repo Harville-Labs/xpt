@@ -1,7 +1,5 @@
 import ast
 import json
-import shutil
-import subprocess
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum, Flag, IntEnum, StrEnum
@@ -10,6 +8,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
+from expect_support import ruff_changes
 from hypothesis import given
 from hypothesis import strategies as st
 from test_rewrite import rewritten, target
@@ -69,14 +68,12 @@ NAMESPACE: dict[str, object] = {
     "Mode": Mode,
 }
 
-zones = st.sampled_from(
-    [
-        None,
-        UTC,
-        timezone(timedelta(hours=5, minutes=30)),
-        timezone(-timedelta(hours=3), "X"),
-    ]
-)
+zones = st.sampled_from([
+    None,
+    UTC,
+    timezone(timedelta(hours=5, minutes=30)),
+    timezone(-timedelta(hours=3), "X"),
+])
 natives = st.one_of(
     st.datetimes(timezones=zones),
     st.dates(),
@@ -204,8 +201,6 @@ NAMES = {
 
 
 def test_ruff_format_leaves_a_long_native_value_unchanged():
-    ruff = shutil.which("ruff")
-    assert ruff, "ruff must be installed in the dev environment"
     value = {
         "created": datetime(2000, 1, 1, 12, 30, 45, 123456, tzinfo=timezone(timedelta(hours=2))),
         "ids": [UUID(int=n) for n in range(3)],
@@ -213,14 +208,7 @@ def test_ruff_format_leaves_a_long_native_value_unchanged():
     }
     src = "x = " + to_source(serialize(value), 0, column=4, names=NAMES) + "\n"
     assert "\n" in src
-    done = subprocess.run(
-        [ruff, "format", "--isolated", "--line-length", "100", "--diff", "-"],
-        input=src,
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-    )
-    assert done.stdout == ""
+    assert ruff_changes(src) == ""
 
 
 def test_equal_values_pass():

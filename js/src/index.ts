@@ -1,4 +1,5 @@
 import { canonical, encode, type Json, UnsupportedValue } from "./encode.js";
+import { runDirectory } from "./environment.js";
 import {
   callerOf,
   type Observation,
@@ -6,7 +7,6 @@ import {
   pass,
   readStored,
   record,
-  runDirectory,
   type StoredFile,
 } from "./record.js";
 

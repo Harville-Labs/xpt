@@ -1,5 +1,6 @@
 import re
 import textwrap
+from typing import Any
 
 import pytest
 
@@ -79,12 +80,14 @@ def test_interrupts_and_failed_expectations_pass_through():
 
 
 def test_the_expected_exception_is_given_once_and_as_an_instance():
+    not_a_function: Any = ValueError("a")
     with pytest.raises(TypeError, match="takes the expected exception once"):
-        expect.raises(ValueError("a"), ValueError("a"))  # type: ignore
+        expect.raises(not_a_function, ValueError("a"))
     with pytest.raises(TypeError, match=re.escape("such as ValueError('message')")):
         expect.raises(ValueError)
+    number: Any = 3
     with pytest.raises(TypeError, match="takes a function to call first"):
-        expect.raises(3)  # type: ignore
+        expect.raises(number)
 
 
 def test_a_context_manager_made_outside_a_with_statement_is_unlocatable(recorder: Recorder):
@@ -218,7 +221,6 @@ def test_accept_writes_the_exception_as_the_with_items_first_argument(
     assert any("finished without raising" in line for line in accepted.outlines)
     assert test.read_text(encoding="utf-8").endswith(ACCEPTED)
     again = pytester.runpytest_subprocess("-p", "no:cacheprovider")
-    # The innermost item caught the KeyError, so the outer one in test_items now sees none.
     again.assert_outcomes(failed=2, passed=6)
     assert any("test_items" in line for line in again.outlines if "FAILED" in line)
 

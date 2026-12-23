@@ -1,6 +1,4 @@
-import shutil
-import subprocess
-
+from expect_support import ruff_changes
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from values import Point, values
@@ -30,19 +28,6 @@ def rewritten(source: str, actual: Value) -> str:
     [outcome] = plan.outcomes
     assert (outcome.status, outcome.reason) == ("accepted", "")
     return plan.data.decode("utf-8")
-
-
-def ruff_changes(src: str) -> str:
-    ruff = shutil.which("ruff")
-    assert ruff, "ruff must be installed in the dev environment"
-    done = subprocess.run(
-        [ruff, "format", "--isolated", "--line-length", "100", "--diff", "-"],
-        input=src,
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-    )
-    return done.stdout
 
 
 LONG = Seq("list", tuple(Int(10**8 + i) for i in range(12)))

@@ -6,6 +6,8 @@ import pytest
 
 from xpt.cli import main
 
+pytestmark = pytest.mark.usefixtures("child_environment")
+
 DURATION = re.compile(r" in \d+\.\d\ds")
 
 MIXED = """\
@@ -75,13 +77,6 @@ MIXED_REPORT = [
     "  also fails: test_mixed.py::test_param[4]  assert (4 * 2) == (4 + 2)",
     "8 failed, 2 passed in 0.00s. Next: xpt accept 8db2 b4e4",
 ]
-
-
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
 
 
 def run(pytester: pytest.Pytester, *args: str, **files: str) -> pytest.RunResult:

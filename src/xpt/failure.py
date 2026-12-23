@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TypeVar, cast
 
-from xpt.record import Observation, from_record, to_record
+from xpt.record import Observation, from_record, json_object, json_str, to_record
 from xpt.value import Json, Value, from_json, to_json
 
 STREAMS = ("stdout", "stderr", "log")
@@ -106,14 +106,14 @@ def where_json(w: Where) -> dict[str, Json]:
 
 
 def where_from_json(data: object) -> Where:
-    record = _object(data, "the xpt report payload")
+    record = json_object(data, "the xpt report payload")
     line = _optional(record, "line", int)
     function = _optional(record, "function", str)
     callers = record.get("callers")
     if not isinstance(callers, list):
         raise ValueError(f"callers must be a list, got {callers!r}.")
     return Where(
-        _str(record, "path"),
+        json_str(record, "path"),
         line,
         function,
         detail_from_json(record.get("detail")),
@@ -124,11 +124,11 @@ def where_from_json(data: object) -> Where:
 
 
 def _frame(data: object) -> Frame:
-    record = _object(data, "a caller")
+    record = json_object(data, "a caller")
     line = record.get("line")
     if not isinstance(line, int):
         raise ValueError(f"line must be an integer, got {line!r}.")
-    return Frame(_str(record, "path"), line, _optional(record, "function", str))
+    return Frame(json_str(record, "path"), line, _optional(record, "function", str))
 
 
 def detail_json(d: Detail) -> dict[str, Json]:
@@ -144,34 +144,21 @@ def detail_json(d: Detail) -> dict[str, Json]:
 
 
 def detail_from_json(data: object) -> Detail:
-    record = _object(data, "detail")
+    record = json_object(data, "detail")
     kind = record.get("kind")
     if kind == "expect":
         return Expected(from_record(record.get("observation")))
     if kind == "compare":
         return Compared(from_json(record.get("left")), from_json(record.get("right")))
     if kind == "raised":
-        return Raised(_str(record, "type"), _str(record, "message"))
+        return Raised(json_str(record, "type"), json_str(record, "message"))
     if kind == "text":
-        return Text(_str(record, "text"))
+        return Text(json_str(record, "text"))
     raise ValueError(f'detail.kind must be "expect", "compare", "raised" or "text", got {kind!r}.')
-
-
-def _object(data: object, name: str) -> dict[str, object]:
-    if not isinstance(data, dict):
-        raise ValueError(f"{name} must be a JSON object, got {data!r}.")
-    return cast(dict[str, object], data)
 
 
 def _optional(data: dict[str, object], key: str, kind: type[T]) -> T | None:
     value = data.get(key)
     if value is not None and not isinstance(value, kind):
         raise ValueError(f"{key} must be {kind.__name__} or null, got {value!r}.")
-    return value
-
-
-def _str(data: dict[str, object], key: str) -> str:
-    value = data.get(key)
-    if not isinstance(value, str):
-        raise ValueError(f"{key} must be a string, got {value!r}.")
     return value

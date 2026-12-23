@@ -6,18 +6,16 @@ const same = (a: unknown, b: unknown) => canonical(encode(a)) === canonical(enco
 test("key order does not matter in objects, maps and sets", () => {
   expect(same({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true);
   expect(same(new Set([1, 2]), new Set([2, 1]))).toBe(true);
-  expect(
-    same(
-      new Map([
-        [1, "a"],
-        [2, "b"],
-      ]),
-      new Map([
-        [2, "b"],
-        [1, "a"],
-      ]),
-    ),
-  ).toBe(true);
+  expect(same(
+    new Map([
+      [1, "a"],
+      [2, "b"],
+    ]),
+    new Map([
+      [2, "b"],
+      [1, "a"],
+    ]),
+  )).toBe(true);
 });
 
 test("values of different types differ", () => {
@@ -49,7 +47,6 @@ test("values with no literal are refused by path", () => {
   expect(() => encode(new NotFound("x"))).toThrow("value is a NotFound");
   expect(() => encode(new Error("x", { cause: 1 }))).toThrow("value is an error with a cause");
   expect(() => encode(Buffer.from("x"))).toThrow("value is a Buffer");
-  // biome-ignore lint/suspicious/noSparseArray: a hole is the case under test
   expect(() => encode([, 1])).toThrow("value has a hole at [0]");
   expect(() => encode(loop)).toThrow("value[0] contains itself");
   expect(() => encode(new Date(Number.NaN))).toThrow("value is an invalid Date");

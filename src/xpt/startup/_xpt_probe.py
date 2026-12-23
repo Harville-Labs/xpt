@@ -143,9 +143,7 @@ class Probe:
             if self.file is None:
                 os.makedirs(self.out, exist_ok=True)
                 name = f"{self.pid}-{os.urandom(3).hex()}.jsonl"
-                self.file = open(  # noqa: SIM115  # kept open for the life of the process
-                    os.path.join(self.out, name), "a", encoding="utf-8", newline="\n"
-                )
+                self.file = open(os.path.join(self.out, name), "a", encoding="utf-8", newline="\n")
             self.file.write(text)
             self.file.flush()
 
@@ -154,20 +152,18 @@ class Probe:
         if self.pid != os.getpid():
             return
         try:
-            self._write(
-                {
-                    "kind": "process",
-                    "pid": self.pid,
-                    "executable": sys.executable,
-                    "tracer": self.tracer,
-                    "reached": self.reached,
-                    "hits": self.hits,
-                    "recorded": self.recorded,
-                    "when_errors": self.when_errors,
-                    "when_error": self.when_error,
-                    "error": self.error,
-                }
-            )
+            self._write({
+                "kind": "process",
+                "pid": self.pid,
+                "executable": sys.executable,
+                "tracer": self.tracer,
+                "reached": self.reached,
+                "hits": self.hits,
+                "recorded": self.recorded,
+                "when_errors": self.when_errors,
+                "when_error": self.when_error,
+                "error": self.error,
+            })
             if self.file is not None:
                 self.file.close()
         except Exception:
@@ -175,7 +171,7 @@ class Probe:
 
     def install(self, tracer):
         if tracer != "settrace" and hasattr(sys, "monitoring"):
-            self._monitor()
+            self._monitor(sys.monitoring)
         else:
             self._settrace()
         if sys.platform != "win32":
@@ -184,8 +180,7 @@ class Probe:
 
         atexit.register(self.finish)
 
-    def _monitor(self):
-        monitoring = sys.monitoring  # ty: ignore[missing-attribute]  # 3.12 and later
+    def _monitor(self, monitoring):
         events = monitoring.events
         disable = monitoring.DISABLE
         line = self.line

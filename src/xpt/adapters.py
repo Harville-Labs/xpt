@@ -77,7 +77,7 @@ def _ndarray(obj: Any, path: Path, recurse: Recurse) -> Value:
     if obj.size > LIMIT:
         return _digest(digest.of_numpy(obj), path, recurse)
     name = dtype.str if dtype.kind == "U" else dtype.name
-    return _array("numpy", obj.shape, obj.size, obj.tolist, Str(name), (), path, recurse)
+    return _array("numpy", obj.shape, obj.tolist, Str(name), (), path, recurse)
 
 
 def _tensor(obj: Any, path: Path, recurse: Recurse) -> Value:
@@ -86,20 +86,19 @@ def _tensor(obj: Any, path: Path, recurse: Recurse) -> Value:
     values = obj.detach().cpu().tolist
     ref = _torch_dtype(obj.dtype)
     device = () if obj.device.type == "cpu" else (("device", Str(str(obj.device))),)
-    return _array("torch", tuple(obj.shape), obj.numel(), values, ref, device, path, recurse)
+    return _array("torch", tuple(obj.shape), values, ref, device, path, recurse)
 
 
 def _array(
     module: str,
     shape: tuple[int, ...],
-    size: int,
     values: Callable[[], object],
     dtype: Str | Ref,
     extra: tuple[tuple[str, Value], ...],
     path: Path,
     recurse: Recurse,
 ) -> Value:
-    if size == 0 and len(shape) > 1:
+    if len(shape) > 1 and 0 in shape:
         dims = Seq("tuple", tuple(Int(n) for n in shape))
         return Dataclass(f"{module}:zeros", (("", dims), ("dtype", dtype), *extra))
     pack = _PACK.get(dtype.v if isinstance(dtype, Str) else dtype.type.partition(":")[2])

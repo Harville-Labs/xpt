@@ -1,5 +1,6 @@
 import datetime
 import importlib
+import io
 import random
 import sys
 import time
@@ -134,7 +135,7 @@ def test_unittest_can_pin_a_test_with_enter_context(tmp_path: Path):
             self.pinned.advance(60)
             seen.append(datetime.datetime.now().isoformat())
 
-    result = unittest.TextTestRunner(stream=open(tmp_path / "out", "w")).run(  # noqa: SIM115
+    result = unittest.TextTestRunner(stream=io.StringIO()).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(Case)
     )
     assert result.wasSuccessful()

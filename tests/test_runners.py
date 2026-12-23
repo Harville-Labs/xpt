@@ -1,6 +1,8 @@
 import json
+import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -132,6 +134,13 @@ def go_module(root: Path) -> None:
             "shop_test.go": GO,
         },
     )
+
+
+def age_past_the_go_cache_cutoff(module: Path) -> None:
+    """Go never caches a test that read a file changed in the last few seconds."""
+    an_hour_ago = time.time() - 3600
+    for path in module.iterdir():
+        os.utime(path, (an_hour_ago, an_hour_ago))
 
 
 def crate(root: Path) -> None:
@@ -321,6 +330,7 @@ def test_go_does_not_cache_a_recorded_failure_as_a_pass(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ):
     go_module(tmp_path / "part")
+    age_past_the_go_cache_cutoff(tmp_path / "part")
     codes = [xpt(capsys, "test", "--root", str(tmp_path)).code for _ in range(4)]
     assert codes == [1, 1, 1, 1]
 

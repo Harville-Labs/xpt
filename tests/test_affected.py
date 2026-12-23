@@ -4,16 +4,18 @@ that ran the lines `git diff` shows changed, in a fixture repository."""
 import json
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 from cli_support import xpt
+from project_support import git
 
 from xpt.affected import NO_MAP, load
 from xpt.changes import Hunk, parse
 from xpt.record import RecordError
+
+pytestmark = pytest.mark.usefixtures("git_environment")
 
 SHOP = """\
 TAX = 0.0
@@ -61,25 +63,6 @@ SHIPPING = "test_shop.py::test_shipping"
 ARGV = "import sys; print(sys.argv[1:]); sys.exit(3)"
 
 
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "no-gitconfig"))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
-
-
-def git(root: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-        cwd=root,
-        check=True,
-        capture_output=True,
-    )
-
-
 @pytest.fixture
 def project(pytester: pytest.Pytester) -> pytest.Pytester:
     """A repository with the shop and its tests committed on main, and no map yet."""
@@ -111,8 +94,6 @@ def edit(project: pytest.Pytester, name: str, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     assert old in text
     path.write_text(text.replace(old, new), encoding="utf-8")
-    # A same-size edit within the same second leaves the cached bytecode looking fresh, so
-    # move the mtime forward to make Python and pytest's assertion rewriter recompile.
     stat = path.stat()
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 2_000_000_000))
 

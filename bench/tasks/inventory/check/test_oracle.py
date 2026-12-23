@@ -1,11 +1,17 @@
 import pytest
-
 from inventory.sku import normalize_sku
 from inventory.stock import apply_receipt, reorder_list, stock_value
 
 
-@pytest.mark.parametrize(("raw", "sku"), [("bolt-m4-20", "BOLT-M4-20"), (" bolt m4 20 ", "BOLT-M4-20"),
-                                          ("nut_m4", "NUT-M4"), ("Washer  M4", "WASHER-M4")])
+@pytest.mark.parametrize(
+    ("raw", "sku"),
+    [
+        ("bolt-m4-20", "BOLT-M4-20"),
+        (" bolt m4 20 ", "BOLT-M4-20"),
+        ("nut_m4", "NUT-M4"),
+        ("Washer  M4", "WASHER-M4"),
+    ],
+)
 def test_sku(raw, sku):
     assert normalize_sku(raw) == sku
 
@@ -25,6 +31,7 @@ def test_value():
 
 def test_filled_expectations():
     import pathlib
+
     src = pathlib.Path("tests/test_stock.py").read_text()
     assert '"lines": 2' in src and '"total_cents": 1500' in src
     assert '"lines": 0' in src and '"total_cents": 0' in src

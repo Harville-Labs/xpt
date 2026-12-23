@@ -47,8 +47,10 @@ def _repr(value: object) -> str:
 
 
 def signature(obj: object) -> Signature | None:
+    if not callable(obj):
+        return None
     try:
-        sig = inspect.signature(obj)  # ty: ignore[invalid-argument-type]
+        sig = inspect.signature(obj)
     except (TypeError, ValueError):
         return None
     params = tuple(

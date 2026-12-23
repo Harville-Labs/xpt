@@ -13,6 +13,12 @@ permissions:
   contents: read
 
 jobs:
+  xfmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Harville-Labs/xfmt@v0.2.0
+
   check:
     strategy:
       fail-fast: false
@@ -25,8 +31,6 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked
-      - run: uv run ruff format --check
-      - run: uv run ruff check
       - run: uv run ty check
       - run: uv run pytest -n 4
 
@@ -46,7 +50,7 @@ jobs:
         working-directory: js
       - run: go vet ./... && go test ./...
         working-directory: go
-      - run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+      - run: cargo clippy --all-targets -- -D warnings && cargo test
         working-directory: rust
       - run: uv sync --locked
       - run: uv run pytest tests/test_languages.py tests/test_runners.py -rs
@@ -65,10 +69,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pytest: "8.0.2", xdist: "3.5.0" }
-          - { pytest: "8.4.2", xdist: "3.8.0" }
-          - { pytest: "9.0.3", xdist: "3.8.0" }
-          - { pytest: "9.2.0", xdist: "3.5.0" }
+          - {pytest: "8.0.2", xdist: "3.5.0"}
+          - {pytest: "8.4.2", xdist: "3.8.0"}
+          - {pytest: "9.0.3", xdist: "3.8.0"}
+          - {pytest: "9.2.0", xdist: "3.5.0"}
     name: pytest ${{ matrix.pytest }}, xdist ${{ matrix.xdist }}
     runs-on: ubuntu-latest
     steps:

@@ -6,6 +6,8 @@ range stops one window early, so the test of it fails with one sum missing.
 
 from pathlib import Path
 
+from project_support import write_files
+
 FILES = {
     "pyproject.toml": '[project]\nname = "app"\nversion = "0"\n',
     "app/__init__.py": "",
@@ -67,12 +69,8 @@ raise SystemExit(3)
 """,
 }
 
-LINE = 6  # sums.append(sum(chunk))
+LINE = 6
 
 
 def write(root: Path) -> Path:
-    for name, text in FILES.items():
-        path = root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    return root
+    return write_files(root, FILES)

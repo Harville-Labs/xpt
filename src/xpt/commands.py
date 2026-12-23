@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
 import sys
 from collections.abc import Callable, Sequence
@@ -24,6 +23,7 @@ from xpt import (
 from xpt.accept import AcceptResult, accept, lock
 from xpt.changed import ChangedCode, Diff, changed_code
 from xpt.changes import GitError, changes
+from xpt.environment import inherited
 from xpt.group import Group, group, missing, pick
 from xpt.languages.table import for_path
 from xpt.record import DIRECTORY, latest_run, load_run, run_ids
@@ -236,7 +236,7 @@ def clean(args: argparse.Namespace, root: Path) -> Output:
 
 
 def init_command(args: argparse.Namespace, root: Path) -> Output:
-    result = init.init(root, init.probe(), os.environ, dry_run=args.dry_run, mcp=args.mcp)
+    result = init.init(root, init.probe(), inherited(), dry_run=args.dry_run, mcp=args.mcp)
     return Output(
         0 if all(c.ok for c in result.checks) else 1,
         init.lines(result, args.dry_run),
@@ -255,7 +255,7 @@ def convert_command(args: argparse.Namespace, root: Path) -> Output:
 
 
 def env_command(args: argparse.Namespace, root: Path) -> Output:
-    return Output(*env.command(root, args.name, os.environ))
+    return Output(*env.command(root, args.name, inherited()))
 
 
 def api_command(args: argparse.Namespace, root: Path) -> Output:

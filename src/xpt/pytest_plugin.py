@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import linecache
-import os
 import traceback
 from collections.abc import Generator
 from pathlib import Path
@@ -24,6 +23,7 @@ from xpt import (
 from xpt.accept import Accepted, after_session
 from xpt.deterministic import Pinned, deterministic
 from xpt.diff import diff
+from xpt.environment import environment, forget_run_directory
 from xpt.expect import ExpectationFailed
 from xpt.failure import Compared, Detail, Expected, Frame, Raised, Text, Where, where_json
 from xpt.group import Group, group, missing, pick
@@ -107,8 +107,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     """Under `xpt coverage`, start tracing every project line before conftest files import
     the project, so module bodies count."""
-    directory = os.environ.get(uncovered.ENV)
-    if not directory or _SESSION:
+    directory = environment().coverage
+    if directory is None or _SESSION:
         return
     tracer = trace.Tracer(early_config.rootpath, session=True)
     try:
@@ -117,7 +117,7 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
         raise pytest.UsageError(f"xpt coverage can't trace: {error}") from None
     _SESSION.append(tracer)
     early_config.stash[_TRACER] = tracer
-    early_config.stash[_COVERAGE] = Path(directory)
+    early_config.stash[_COVERAGE] = directory
     early_config.add_cleanup(_SESSION.clear)
     early_config.add_cleanup(tracer.stop)
 
@@ -133,9 +133,9 @@ def pytest_configure(config: pytest.Config) -> None:
             workerinput["workerid"],
         )
     else:
-        root, run = record.environment().shared or (config.rootpath, record.new_run_id())
+        root, run = record.shared_run() or (config.rootpath, record.new_run_id())
         worker = "main"
-        os.environ.pop(record.RUN_DIRECTORY, None)
+        forget_run_directory()
     record.recorder.configure(root, run, worker, record=not config.getoption("expect_no_record"))
     if config.getoption("xpt_trace") or config.getoption("xpt_map"):
         _start_trace(config)
@@ -224,12 +224,12 @@ def _check_writes(config: pytest.Config) -> None:
     for flag in (f for f, on in asked.items() if on):
         if config.getoption("expect_no_record"):
             raise pytest.UsageError(f"{flag} needs recording. Drop --expect-no-record.")
-        if not record.environment().record:
+        if not environment().record:
             raise pytest.UsageError(f"{flag} needs recording. Unset XPT_NO_RECORD.")
 
 
 def _mode(config: pytest.Config) -> str:
-    mode = config.getoption("xpt_report") or record.environment().report or "xpt"
+    mode = config.getoption("xpt_report") or environment().report or "xpt"
     if mode not in MODES:
         raise pytest.UsageError(f"XPT_REPORT must be xpt or pytest, got {mode!r}.")
     if mode == "pytest" and config.getoption("xpt_json"):
@@ -360,12 +360,13 @@ def pytest_runtest_makereport(
     item.config.stash[_COMPARED] = None
     if rep.failed and item.config.stash.get(_MODE, None) == "xpt":
         found = call.excinfo
-        rep.xpt = where_json(_where(item, found, rep, compared))  # ty: ignore[missing-attribute]
+        setattr(rep, "xpt", where_json(_where(item, found, rep, compared)))
         if found is not None and isinstance(found.value, ExpectationFailed):
-            rep.xpt_rest = [  # ty: ignore[missing-attribute]
+            rest = [
                 where_json(_where(item, pytest.ExceptionInfo.from_exception(e), rep, compared))
                 for e in found.value.rest
             ]
+            setattr(rep, "xpt_rest", rest)
     return rep
 
 

@@ -72,15 +72,13 @@ def test_accept_json_lists_each_outcome_and_the_changed_files(
         "command": "accept",
         "run": ran.json["run"],
         "dry_run": False,
-        "outcomes": [
-            {
-                "id": ids["test_missing"],
-                "site": {"path": "test_it.py", "line": 5, "qualname": "test_missing"},
-                "status": "accepted",
-                "reason": "",
-                "changed_code": NOT_TRACED,
-            }
-        ],
+        "outcomes": [{
+            "id": ids["test_missing"],
+            "site": {"path": "test_it.py", "line": 5, "qualname": "test_missing"},
+            "status": "accepted",
+            "reason": "",
+            "changed_code": NOT_TRACED,
+        }],
         "changed": ["test_it.py"],
     }
 

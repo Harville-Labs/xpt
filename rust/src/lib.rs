@@ -13,6 +13,7 @@
 //! expect!("a b".to_uppercase(), "A B");
 //! ```
 
+mod environment;
 mod record;
 
 #[doc(hidden)]

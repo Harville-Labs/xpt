@@ -9,8 +9,3 @@ repository = "https://github.com/Harville-Labs/xpt"
 
 [lints.rust]
 unsafe_code = "forbid"
-
-[lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"

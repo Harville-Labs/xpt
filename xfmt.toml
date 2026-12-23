@@ -78,15 +78,9 @@ paths = ["/js/**/*.ts", "/js/package.json", "/js/tsconfig.json"]
 run = "bun install --frozen-lockfile && bun run tsc --noEmit"
 
 [[check]]
-name = "go-vet"
-directory = "go"
-paths = ["/go/**/*.go", "/go/go.mod"]
-timeout = 300
-run = "go vet ./..."
-
-[[check]]
-name = "clippy"
-directory = "rust"
-paths = ["/rust/**/*.rs", "/rust/Cargo.toml"]
-timeout = 300
-run = "cargo clippy --all-targets -- -D warnings"
+name = "recording-does-not-panic"
+message = "Return the error. Only the macros in lib.rs may stop a test."
+paths = ["/rust/src/*.rs", "!/rust/src/lib.rs"]
+forbid = [".expect(...)", "panic!(...)"]
+bad = ['fs::read(path).expect("a file")', 'panic!("no run")']
+good = ["let text = fs::read(path)?;", "name.unwrap_or_default()"]

@@ -315,62 +315,60 @@ def session_parse_message() -> str:
     raise AssertionError
 
 
-@pytest.fixture
-def empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.chdir(tmp_path)
-    for name in ("PYTEST_ADDOPTS", "PYTEST_DISABLE_PLUGIN_AUTOLOAD", "PYTEST_PLUGINS"):
-        monkeypatch.delenv(name, raising=False)
-    return tmp_path
-
-
 SERVER = {"command": "xpt", "args": ["mcp"]}
 
 
-def test_init_mcp_creates_mcp_json(empty: Path, capsys: pytest.CaptureFixture[str]):
+def test_init_mcp_creates_mcp_json(bare_directory: Path, capsys: pytest.CaptureFixture[str]):
     ran = xpt(capsys, "init", "--mcp")
     assert ran.out.splitlines()[1] == "Created .mcp.json with the xpt server."
-    config = json.loads((empty / ".mcp.json").read_text(encoding="utf-8"))
+    config = json.loads((bare_directory / ".mcp.json").read_text(encoding="utf-8"))
     assert config == {"mcpServers": {"xpt": SERVER}}
     data = xpt(capsys, "init", "--mcp", "--json").json
     assert data["mcp"] == {"path": ".mcp.json", "status": "present", "note": ""}
 
 
-def test_init_without_mcp_leaves_mcp_json_alone(empty: Path, capsys: pytest.CaptureFixture[str]):
+def test_init_without_mcp_leaves_mcp_json_alone(
+    bare_directory: Path, capsys: pytest.CaptureFixture[str]
+):
     assert xpt(capsys, "init", "--json").json["mcp"] is None
-    assert not (empty / ".mcp.json").exists()
+    assert not (bare_directory / ".mcp.json").exists()
 
 
-def test_init_mcp_merges_with_other_servers(empty: Path, capsys: pytest.CaptureFixture[str]):
+def test_init_mcp_merges_with_other_servers(
+    bare_directory: Path, capsys: pytest.CaptureFixture[str]
+):
     other = {"command": "other", "args": []}
-    (empty / ".mcp.json").write_text(
+    (bare_directory / ".mcp.json").write_text(
         json.dumps({"mcpServers": {"other": other}, "extra": 1}), encoding="utf-8"
     )
     ran = xpt(capsys, "init", "--mcp")
     assert "Added the xpt server to .mcp.json." in ran.out
-    config = json.loads((empty / ".mcp.json").read_text(encoding="utf-8"))
+    config = json.loads((bare_directory / ".mcp.json").read_text(encoding="utf-8"))
     assert config == {"mcpServers": {"other": other, "xpt": SERVER}, "extra": 1}
 
 
-def test_init_mcp_dry_run_writes_nothing(empty: Path, capsys: pytest.CaptureFixture[str]):
+def test_init_mcp_dry_run_writes_nothing(bare_directory: Path, capsys: pytest.CaptureFixture[str]):
     ran = xpt(capsys, "init", "--mcp", "--dry-run")
     assert "Dry run, would create .mcp.json with the xpt server." in ran.out
-    assert not (empty / ".mcp.json").exists()
+    assert not (bare_directory / ".mcp.json").exists()
 
 
-def test_init_mcp_keeps_a_different_xpt_entry(empty: Path, capsys: pytest.CaptureFixture[str]):
+def test_init_mcp_keeps_a_different_xpt_entry(
+    bare_directory: Path, capsys: pytest.CaptureFixture[str]
+):
     mine = '{"mcpServers": {"xpt": {"command": "uvx", "args": ["xpt", "mcp"]}}}\n'
-    (empty / ".mcp.json").write_text(mine, encoding="utf-8")
+    (bare_directory / ".mcp.json").write_text(mine, encoding="utf-8")
     data = xpt(capsys, "init", "--mcp", "--json").json
     assert data["mcp"]["status"] == "kept"
     assert "already has an" in data["mcp"]["note"]
-    assert (empty / ".mcp.json").read_text(encoding="utf-8") == mine
+    assert (bare_directory / ".mcp.json").read_text(encoding="utf-8") == mine
 
 
 def test_init_mcp_refuses_malformed_json_and_writes_nothing(
-    empty: Path, capsys: pytest.CaptureFixture[str]
+    bare_directory: Path, capsys: pytest.CaptureFixture[str]
 ):
-    (empty / ".mcp.json").write_text("{", encoding="utf-8")
+    (bare_directory / ".mcp.json").write_text("{", encoding="utf-8")
     ran = xpt(capsys, "init", "--mcp")
     assert ran.code == 2
     assert ".mcp.json is not valid JSON" in ran.err
-    assert not (empty / "AGENTS.md").exists()
+    assert not (bare_directory / "AGENTS.md").exists()

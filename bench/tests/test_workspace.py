@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
+from xpt_bench.environment import clean_env
 from xpt_bench.workspace import (
     WorkspaceError,
     banned_words,
-    clean_env,
     codex_home,
     neutral_dir,
     neutrality_problems,

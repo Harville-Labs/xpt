@@ -1,2 +1,37 @@
 required-version = "0.2.0"
 exclude = ["docs/prototypes/"]
+
+[[allow]]
+rule = "copied-code"
+paths = ["/bench/tasks/*/solution/"]
+reason = "A solution is the project of its benchmark task with the bugs fixed, so all other code is the same."
+
+[[allow]]
+rule = "scattered-environment"
+paths = ["/src/xpt/startup/sitecustomize.py"]
+reason = "It runs at the start of every Python process of someone else's command, before xpt can be imported, so it can't use xpt.environment."
+
+[[allow]]
+rule = "swallowed-error"
+paths = ["/src/xpt/startup/_xpt_probe.py"]
+reason = "It writes its counts as someone else's process exits. A failure must not change what that process prints."
+
+[[allow]]
+rule = "swallowed-error"
+paths = ["/src/xpt/apisource.py"]
+reason = "An import finder that another package installed can raise anything, and the next finder may still know the module."
+
+[[allow]]
+rule = "suppression"
+paths = ["/src/xpt/terminal.py"]
+reason = "pytest marks TerminalReporter as final for type checkers, and the report has to subclass it to stay the object that plugins hold."
+
+[[allow]]
+rule = "naive-utc"
+paths = ["/tests/test_deterministic.py"]
+reason = "The test proves that xpt pins utcnow() too."
+
+[[allow]]
+rule = "suppression"
+paths = ["/tests/test_deterministic.py"]
+reason = "ty reports utcnow() as deprecated, and the test has to call it to prove that xpt pins it."

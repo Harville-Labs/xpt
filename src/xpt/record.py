@@ -15,6 +15,7 @@ from types import CodeType
 from typing import Literal, TextIO, TypeVar, cast
 
 from xpt import sources
+from xpt.environment import environment
 from xpt.languages.locate import locate
 from xpt.options import PLAIN, Options, options
 from xpt.site import CallSite, Unlocatable, relative_path
@@ -31,7 +32,6 @@ KEEP_RUNS = 5
 DIRECTORY = ".xpt"
 SOURCE = "source"
 COPIES = "sources"
-RUN_DIRECTORY = "XPT_RUN_DIR"
 
 _STATUSES: tuple[Status, ...] = ("missing", "mismatch", "unsupported", "returned", "passed")
 _RUN_ID = re.compile(r"\d{8}T\d{6}-[0-9a-f]{4}")
@@ -76,30 +76,10 @@ def run_id(text: str) -> str:
     return text
 
 
-@dataclass(frozen=True, slots=True)
-class Environment:
-    record: bool
-    worker: str
-    report: str | None
-    shared: tuple[Path, str] | None
-
-
-def environment() -> Environment:
-    """Every environment variable xpt reads."""
-    return Environment(
-        record=not os.environ.get("XPT_NO_RECORD"),
-        worker=os.environ.get("PYTEST_XDIST_WORKER") or "main",
-        report=os.environ.get("XPT_REPORT") or None,
-        shared=_shared_run(os.environ.get(RUN_DIRECTORY)),
-    )
-
-
-def _shared_run(directory: str | None) -> tuple[Path, str] | None:
+def shared_run() -> tuple[Path, str] | None:
     """The root and id of the run `xpt test` started, from its `<root>/.xpt/runs/<id>`."""
-    if not directory:
-        return None
-    path = Path(directory)
-    return path.parents[2], run_id(path.name)
+    directory = environment().run_directory
+    return None if directory is None else (directory.parents[2], run_id(directory.name))
 
 
 _XDIST_GROUP = re.compile(r"@[^\[\]@/:]+$")
@@ -132,7 +112,7 @@ class Recorder:
     @classmethod
     def from_environment(cls) -> Recorder:
         env = environment()
-        root, run = env.shared or (Path.cwd(), new_run_id())
+        root, run = shared_run() or (Path.cwd(), new_run_id())
         return cls(root, run, env.worker, env.record)
 
     def configure(self, root: Path, run: str, worker: str, *, record: bool) -> None:

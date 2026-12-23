@@ -3,16 +3,10 @@ import sys
 import textwrap
 from pathlib import Path
 
-import pytest
+from expect_support import failure
 from values import Point
 
 from xpt import expect
-
-
-def failure(actual: object, *expected: object) -> str:
-    with pytest.raises(AssertionError) as info:
-        expect(actual, *expected)
-    return str(info.value)
 
 
 def test_an_equal_value_passes():

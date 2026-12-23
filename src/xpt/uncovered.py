@@ -32,11 +32,11 @@ from typing import Literal
 
 from xpt import sources
 from xpt.changes import Changes, function_at
+from xpt.environment import COVERAGE, inherited
 from xpt.record import SCHEMA_VERSION, json_object, line_numbers, versioned
 from xpt.report import MAX_CHANGES, MAX_CHARS, cut
 from xpt.value import Json
 
-ENV = "XPT_COVERAGE"
 Source = Literal["xpt", "coverage.py"]
 
 
@@ -230,7 +230,7 @@ def run(command: Sequence[str], root: Path) -> tuple[int, Executed]:
     """Run `command` from `root` with the session traced, its output on stderr. Returns its
     exit code and the lines it ran."""
     with tempfile.TemporaryDirectory(prefix="xpt-coverage-") as directory:
-        env = os.environ | {ENV: directory}
+        env = inherited(**{COVERAGE: directory})
         try:
             child = subprocess.Popen(
                 list(command), cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT

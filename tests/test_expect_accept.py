@@ -2,6 +2,9 @@ import json
 import re
 
 import pytest
+from project_support import sample_project
+
+pytestmark = pytest.mark.usefixtures("child_environment")
 
 DURATION = re.compile(r" in \d+\.\d\ds")
 
@@ -37,22 +40,13 @@ def test_source_is_unchanged_while_the_run_lasts():
 FIRST_ACCEPTED = TESTS.replace('expect("new", "old")\n', 'expect("new", "new")\n')
 
 
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
-
-
 def run(pytester: pytest.Pytester, *args: str) -> pytest.RunResult:
     return pytester.runpytest_subprocess("-p", "no:cacheprovider", *args)
 
 
 @pytest.fixture
 def project(pytester: pytest.Pytester) -> pytest.Pytester:
-    (pytester.path / "test_sample.py").write_text(TESTS, encoding="utf-8")
-    pytester.makeini("[pytest]\n")
-    return pytester
+    return sample_project(pytester, TESTS)
 
 
 @pytest.fixture

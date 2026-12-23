@@ -3,6 +3,7 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from expect_support import failure
 from test_record import finished, observation
 from test_rewrite import rewritten
 
@@ -19,12 +20,6 @@ from xpt.value import Dict, Int, Str
 class User:
     name: str
     meta: dict[str, object]
-
-
-def failure(actual: object, expected: object, **how: object) -> str:
-    with pytest.raises(AssertionError) as info:
-        expect(actual, expected, **how)  # type: ignore
-    return str(info.value)
 
 
 def test_an_ignored_key_passes_whatever_its_value():

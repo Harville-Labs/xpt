@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from cli_support import xpt
+from expect_support import failure
 from test_group import seen
 from test_record import finished, observation
 
@@ -17,12 +18,6 @@ from xpt.value import Dict, Int, Str, to_json
 
 def cases(*pairs: tuple[int, int]) -> Dict:
     return Dict(tuple((Int(k), Int(v)) for k, v in pairs))
-
-
-def failure(actual: object, expected: object, **how: object) -> str:
-    with pytest.raises(AssertionError) as info:
-        expect(actual, expected, **how)  # type: ignore
-    return str(info.value)
 
 
 def test_a_keyed_call_compares_against_its_own_case():

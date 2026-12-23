@@ -88,14 +88,18 @@ function object(value: object, path: string, active: Set<object>): Json {
   if (value instanceof Set || kind === "Set") {
     return { set: [...(value as Set<unknown>)].map((item) => inside(item, ".item")) };
   }
-  if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
+  if (isTypedArray(value)) {
     return tag(
       kind,
-      Array.from(value as unknown as ArrayLike<number | bigint>, (item) => inside(item, "")),
+      Array.from(value, (item) => inside(item, "")),
     );
   }
   if (value instanceof Error || kind === "Error") return error(value as Error, path);
   return plain(value, path, inside);
+}
+
+function isTypedArray(value: object): value is ArrayBufferView & ArrayLike<number | bigint> {
+  return ArrayBuffer.isView(value) && !(value instanceof DataView);
 }
 
 function date(value: Date, path: string): Json {

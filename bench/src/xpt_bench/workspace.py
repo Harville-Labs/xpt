@@ -27,7 +27,6 @@ BANNED_WORDS = (
 WHEEL_PLACEHOLDER = '"WHEEL"'
 GIT_IDENTITY = ["-c", "user.name=dev", "-c", "user.email=dev@example.com"]
 IGNORED = [".venv/", ".xpt/", "__pycache__/", ".pytest_cache/", "*.egg-info/"]
-KEPT_ENV = {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"}
 
 
 class WorkspaceError(Exception):
@@ -49,18 +48,6 @@ def banned_words(extra: list[str]) -> list[str]:
 def neutrality_problems(text: str, words: list[str]) -> list[str]:
     lowered = text.lower()
     return sorted({w for w in words if w in lowered})
-
-
-def clean_env(cache: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k in KEPT_ENV
-        or not (k.startswith("CLAUDE") or k.startswith("XPT_") or k == "VIRTUAL_ENV")
-    }
-    env["UV_CACHE_DIR"] = str(cache)
-    env.update(extra or {})
-    return env
 
 
 def codex_home(dest: Path, source: Path) -> Path:

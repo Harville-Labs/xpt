@@ -4,6 +4,7 @@ from pathlib import Path
 
 from xpt_bench import workspace
 from xpt_bench.catalog import Task, Variant
+from xpt_bench.environment import clean_env
 from xpt_bench.evaluate import Outcome, detect_wrong_accepts, evaluate
 
 CHECK_VARIANT = Variant(name="check", description="task check")
@@ -39,7 +40,7 @@ def solution_problems(outcome: Outcome) -> list[str]:
 
 
 def check_task(task: Task, wheel: Path, root: Path, cache: Path, logs: Path) -> TaskReport:
-    env = workspace.clean_env(cache)
+    env = clean_env(cache)
     words = workspace.banned_words([])
     seed_dir = task.project(CHECK_VARIANT.fixture)
     problems = []

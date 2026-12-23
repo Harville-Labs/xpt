@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,7 +20,7 @@ SITE = CallSite("tests/test_a.py", "test_a", "expect", 0, "ab" * 32, 7)
 
 
 def observation(run: str, **changes: object) -> Observation:
-    fields: dict[str, object] = {
+    fields: dict[str, Any] = {
         "run": run,
         "test": "tests/test_a.py::test_a",
         "site": SITE,
@@ -29,7 +30,7 @@ def observation(run: str, **changes: object) -> Observation:
         "detail": "",
     }
     fields.update(changes)
-    return Observation(**fields)  # type: ignore
+    return Observation(**fields)
 
 
 def finished(root: Path, run: str, *observations: Observation) -> Recorder:

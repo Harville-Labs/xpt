@@ -1,6 +1,5 @@
 import difflib
 import json
-import os
 import random
 import subprocess
 import tempfile
@@ -8,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from xpt_bench.catalog import Task
+from xpt_bench.environment import judge_env
 from xpt_bench.report import JUDGE_FILE
 from xpt_bench.runs import Run
 from xpt_bench.workspace import codex_home
@@ -140,7 +140,7 @@ def ask_codex(prompt: str, model: str | None, logs: Path, codex: Path) -> str:
         cmd = ["codex", "exec", "--json", "-C", str(workdir), "--sandbox", "read-only"]
         cmd += ["--skip-git-repo-check", "--ignore-user-config", "--output-schema", str(schema)]
         cmd += ["-o", str(reply), *(["-m", model] if model else []), "-"]
-        env = {**os.environ, "CODEX_HOME": str(codex_home(Path(tmp), codex))}
+        env = judge_env(codex_home(Path(tmp), codex))
         done = subprocess.run(
             cmd, input=prompt, capture_output=True, text=True, check=False, env=env
         )

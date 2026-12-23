@@ -1,7 +1,9 @@
 import textwrap
 from pathlib import Path
+from typing import Any
 
 import pytest
+from expect_support import failure
 from test_record import finished, observation
 from test_rewrite import rewritten
 
@@ -13,12 +15,6 @@ from xpt.record import load_run, to_record
 from xpt.render import group_diff
 from xpt.serialize import serialize
 from xpt.value import Dataclass, Int, Seq
-
-
-def failure(actual: object, expected: object, **how: object) -> str:
-    with pytest.raises(AssertionError) as info:
-        expect(actual, expected, **how)  # type: ignore
-    return str(info.value)
 
 
 def test_lists_in_any_order_pass():
@@ -57,8 +53,9 @@ def test_array_elements_keep_their_order():
 
 
 def test_unordered_must_be_a_bool():
+    text: Any = "yes"
     with pytest.raises(TypeError, match=r"unordered must be True or False, got str."):
-        expect(1, 1, unordered="yes")  # type: ignore
+        expect(1, 1, unordered=text)
 
 
 def test_a_multiset_diff_counts_matched_items_as_unchanged():

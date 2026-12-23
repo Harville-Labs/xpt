@@ -1,8 +1,10 @@
 import math
 import textwrap
 from pathlib import Path
+from typing import Any
 
 import pytest
+from expect_support import failure
 from test_record import finished, observation
 from test_rewrite import rewritten
 
@@ -15,12 +17,6 @@ from xpt.render import group_diff
 from xpt.serialize import serialize
 from xpt.tolerance import Tolerance
 from xpt.value import Float, Seq
-
-
-def failure(actual: object, expected: object, *, atol: float = 0.0, rtol: float = 0.0) -> str:
-    with pytest.raises(AssertionError) as info:
-        expect(actual, expected, atol=atol, rtol=rtol)
-    return str(info.value)
 
 
 def test_a_float_within_atol_passes():
@@ -67,10 +63,10 @@ def test_each_part_of_a_complex_number_is_held_to_the_tolerance():
     ],
 )
 def test_a_bad_tolerance_is_refused_with_its_name(
-    tolerance: dict[str, object], error: type[Exception], message: str
+    tolerance: dict[str, Any], error: type[Exception], message: str
 ):
     with pytest.raises(error) as info:
-        expect(1.0, 1.0, **tolerance)  # type: ignore
+        expect(1.0, 1.0, **tolerance)
     assert str(info.value) == message
 
 

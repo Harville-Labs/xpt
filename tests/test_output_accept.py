@@ -4,6 +4,8 @@ import pytest
 
 from xpt.cli import main
 
+pytestmark = pytest.mark.usefixtures("child_environment")
+
 TESTS = """\
 import os
 import subprocess
@@ -70,13 +72,6 @@ def test_paths(capsys):
     os.rmdir(made)
     expect.output(capsys, {"stdout": ["wrote <tmp>/out.txt"], "stderr": []})
 """
-
-
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
 
 
 @pytest.fixture

@@ -264,9 +264,8 @@ def _picks(
             for name in names:
                 start, end = before.get(name, (0, -1))
                 ran = frozenset(range(start, end + 1)) if name in before else _old_lines(h)
-                for test in runners[path]:
-                    if found.tests[test][path] & ran:
-                        pick(test, f"ran {path}:{name}, which changed")
+                for test in (t for t in runners[path] if found.tests[t][path] & ran):
+                    pick(test, f"ran {path}:{name}, which changed")
     for path in changed:
         if _is_test_file(path) and path not in homes and (root / path).is_file():
             pick(path, "new test file")

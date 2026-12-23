@@ -22,12 +22,12 @@ from types import TracebackType as Traceback
 from typing import Any
 
 from xpt import frames
+from xpt.environment import TRACEBACK, environment, inherited
 from xpt.failure import Raised
 from xpt.report import cut, show
 from xpt.serialize import serialize
 from xpt.summary import Limits, limits, raised_lines
 
-ENV = "XPT_TRACEBACK"
 STARTUP = Path(__file__).with_name("startup")
 ISSUES = "https://github.com/Harville-Labs/xpt/issues"
 _OFF = ("", "0", "off", "full")
@@ -87,7 +87,7 @@ class Hooks:
     def start(cls, cwd: str | Path, mode: str | None = None) -> Hooks | None:
         """Hooks for a process started in `cwd`, or None when `mode` (by default
         `XPT_TRACEBACK`) keeps Python's traceback."""
-        level = verbosity(os.environ.get(ENV) if mode is None else mode)
+        level = verbosity(environment().traceback if mode is None else mode)
         if level is None:
             return None
         start = Path(cwd)
@@ -223,8 +223,8 @@ def run(command: Sequence[str], verbose: int = 0) -> int:
 
     `verbose` 1 raises the limits and 2 keeps Python's full traceback.
     """
-    env = dict(os.environ)
-    env[ENV] = _MODES.get(verbose, "full")
+    env = inherited()
+    env[TRACEBACK] = _MODES.get(verbose, "full")
     if verbose < 2:
         env["PYTHONPATH"] = startup_path(env)
     return run_child(command, env)[0]

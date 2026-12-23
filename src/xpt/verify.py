@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from xpt.environment import inherited
 from xpt.outcome import Outcome
 
 
@@ -44,7 +44,7 @@ def rerun(root: Path, tests: tuple[str, ...]) -> Rerun:
         stderr=subprocess.STDOUT,
         encoding="utf-8",
         errors="replace",
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        env=inherited(PYTHONIOENCODING="utf-8"),
         check=False,
     )
     return Rerun(tests, done.returncode, done.stdout)

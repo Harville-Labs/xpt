@@ -6,9 +6,12 @@ import re
 from pathlib import Path
 
 import pytest
+from project_support import sample_project
 
 from xpt.group import group
 from xpt.record import base_nodeid, load_run
+
+pytestmark = pytest.mark.usefixtures("child_environment")
 
 pytest.importorskip("xdist")
 
@@ -57,18 +60,9 @@ ACCEPTED = TESTS.replace('expect("new", "old")\n', 'expect("new", "new")\n')
 SPLIT = ("-n", "2", "--dist", "loadgroup")
 
 
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
-
-
 @pytest.fixture
 def project(pytester: pytest.Pytester) -> pytest.Pytester:
-    (pytester.path / "test_sample.py").write_text(TESTS, encoding="utf-8")
-    pytester.makeini("[pytest]\n")
-    return pytester
+    return sample_project(pytester, TESTS)
 
 
 def run(pytester: pytest.Pytester, *args: str) -> pytest.RunResult:

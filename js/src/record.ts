@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Json } from "./encode.js";
+import { runDirectory } from "./environment.js";
 
 /** Where a call is: 1-based, with the column in UTF-16 units, as the engine reports it. */
 export interface Position {
@@ -26,11 +27,6 @@ export interface StoredFile {
 const FRAME = /^at (?:async )?(?:.*? \((.+)\)|(.+))$/;
 const PLACE = /^(.+):(\d+):(\d+)$/;
 const WORKER = `js-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
-
-/** The run directory `xpt test` created, or undefined when the tests run without it. */
-export function runDirectory(): string | undefined {
-  return process.env.XPT_RUN_DIR || undefined;
-}
 
 /** The position of the call to `callee`, from the frame just outside it. */
 export function callerOf(callee: (...args: never[]) => unknown): Position | undefined {

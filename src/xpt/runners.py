@@ -22,9 +22,10 @@ from pathlib import Path
 from typing import cast
 
 from xpt import render
+from xpt.environment import RUN_DIRECTORY, inherited
 from xpt.group import Group
 from xpt.languages.table import for_path
-from xpt.record import RUN_DIRECTORY, Recorder, new_run_id, state_directory
+from xpt.record import Recorder, new_run_id, state_directory
 from xpt.sources import searched
 from xpt.value import Json
 
@@ -215,7 +216,7 @@ def run(
 
 
 def _run(root: Path, suite: Suite, run_dir: Path) -> Ran:
-    env = {**os.environ, RUN_DIRECTORY: str(run_dir), "NO_COLOR": "1", "PYTHONIOENCODING": "utf-8"}
+    env = inherited(**{RUN_DIRECTORY: str(run_dir)}, NO_COLOR="1", PYTHONIOENCODING="utf-8")
     start = time.monotonic()
     try:
         done = subprocess.run(

@@ -8,7 +8,7 @@ from typing import Any
 import probe_project
 import pytest
 
-from xpt import probe
+from xpt import environment, probe
 from xpt.probe import parse_target
 from xpt.probed import Hit, Named, ProbeError, changed, load
 from xpt.value import Dict, Int, Seq, Str
@@ -37,7 +37,7 @@ TARGET = f"app/window.py:{probe_project.LINE}"
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("XPT_TRACEBACK", raising=False)
-    monkeypatch.delenv(probe.TRACER_ENV, raising=False)
+    monkeypatch.delenv(environment.TRACER, raising=False)
     monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
     root = probe_project.write(tmp_path / "project")
     monkeypatch.setenv("PYTHONPATH", str(root))

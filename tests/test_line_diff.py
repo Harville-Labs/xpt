@@ -6,6 +6,8 @@ from cli_support import MISMATCH, observed, recorded, xpt
 
 from xpt.value import Str
 
+pytestmark = pytest.mark.usefixtures("child_environment")
+
 TABLE = "".join(
     f"| {name} | 0.{score} |\n" for name, score in zip("ABCDEFGH", range(80, 88), strict=True)
 )
@@ -34,13 +36,6 @@ def run(pytester: pytest.Pytester, *args: str) -> pytest.RunResult:
     pytester.makepyfile(test_table=SOURCE)
     pytester.makeini("[pytest]\n")
     return pytester.runpytest_subprocess("-p", "no:cacheprovider", *args)
-
-
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
 
 
 def block(result: pytest.RunResult, test: str) -> list[str]:

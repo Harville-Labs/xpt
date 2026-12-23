@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -12,7 +14,7 @@ SITE = CallSite("tests/test_a.py", "test_a", "expect", 0, SHA, 7)
 
 
 def seen(test: str = "tests/test_a.py::test_a", **changes: object) -> Observation:
-    fields: dict[str, object] = {
+    fields: dict[str, Any] = {
         "run": "20260101T000000-aaaa",
         "test": test,
         "site": SITE,
@@ -22,7 +24,7 @@ def seen(test: str = "tests/test_a.py::test_a", **changes: object) -> Observatio
         "detail": "",
     }
     fields.update(changes)
-    return Observation(**fields)  # type: ignore
+    return Observation(**fields)
 
 
 def test_one_failing_call_makes_one_acceptable_group():
@@ -165,6 +167,8 @@ def test_a_parametrized_failure_across_xdist_workers_loads_as_one_group(
 ):
     pytester.makepyfile(
         test_param="""\
+from typing import Any
+
 import pytest
 from xpt import expect
 

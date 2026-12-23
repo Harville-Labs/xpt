@@ -1,6 +1,7 @@
 import json
 import re
 import textwrap
+from typing import Any
 
 import pytest
 
@@ -30,9 +31,9 @@ def throw(error: BaseException) -> None:
     raise error
 
 
-def fails(*args: object, **kwargs: object) -> ExpectationFailed:
+def fails(*args: Any, **kwargs: Any) -> ExpectationFailed:
     with pytest.raises(ExpectationFailed) as info:
-        expect.raises(*args, **kwargs)  # type: ignore
+        expect.raises(*args, **kwargs)
     return info.value
 
 
@@ -160,8 +161,9 @@ def test_interrupts_and_failed_expectations_pass_through():
 def test_a_class_instead_of_an_instance_is_refused_with_how_to_write_one():
     with pytest.raises(TypeError, match=re.escape("such as ValueError('message')")):
         expect.raises(lambda: int("x"), ValueError)
+    called: Any = int("3")
     with pytest.raises(TypeError, match="takes a function to call first"):
-        expect.raises(int("3"))  # type: ignore
+        expect.raises(called)
 
 
 def test_an_argument_xpt_cannot_record_is_unsupported():
@@ -194,8 +196,9 @@ def test_positional_arguments_must_be_a_tuple_in_a_record():
 
 
 def test_expect_exception_needs_an_exception_class():
+    not_an_exception: Any = int
     with pytest.raises(TypeError, match="takes an exception class first"):
-        expect.exception(int, 1)  # type: ignore
+        expect.exception(not_an_exception, 1)
 
 
 PROJECT = """\

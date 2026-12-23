@@ -3,6 +3,8 @@ thread, shared by the compact traceback tests and the pytest report tests."""
 
 from pathlib import Path
 
+from project_support import write_files
+
 FILES = {
     "pyproject.toml": '[project]\nname = "app"\nversion = "0"\n',
     "lib/site-packages/fakelib/__init__.py": "from fakelib.core import parse\n",
@@ -106,8 +108,4 @@ def test_recursion():
 
 
 def write(root: Path) -> Path:
-    for name, text in FILES.items():
-        path = root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    return root
+    return write_files(root, FILES)

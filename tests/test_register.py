@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
@@ -77,7 +78,11 @@ class NotADict(Money):
     pass
 
 
-xpt.register(NotADict, lambda n: [n.cents])  # type: ignore
+def cents_in_a_list(money: Money) -> Any:
+    return [money.cents]
+
+
+xpt.register(NotADict, cents_in_a_list)
 
 
 def test_fields_that_are_not_keyword_arguments_are_unsupported():

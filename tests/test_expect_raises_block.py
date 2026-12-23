@@ -1,5 +1,6 @@
 import re
 import textwrap
+from typing import Any
 
 import pytest
 
@@ -79,12 +80,14 @@ def test_interrupts_and_failed_expectations_pass_through():
 
 
 def test_the_expected_exception_is_given_once_and_as_an_instance():
+    not_a_function: Any = ValueError("a")
     with pytest.raises(TypeError, match="takes the expected exception once"):
-        expect.raises(ValueError("a"), ValueError("a"))  # type: ignore
+        expect.raises(not_a_function, ValueError("a"))
     with pytest.raises(TypeError, match=re.escape("such as ValueError('message')")):
         expect.raises(ValueError)
+    number: Any = 3
     with pytest.raises(TypeError, match="takes a function to call first"):
-        expect.raises(3)  # type: ignore
+        expect.raises(number)
 
 
 def test_a_context_manager_made_outside_a_with_statement_is_unlocatable(recorder: Recorder):

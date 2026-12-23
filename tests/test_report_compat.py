@@ -3,6 +3,8 @@ import sys
 
 import pytest
 
+pytestmark = pytest.mark.usefixtures("child_environment")
+
 SUITE = """\
 import logging
 import warnings
@@ -61,13 +63,6 @@ COUNTS = re.compile(
     r"|no tests ran).* in [\d.]+s"
 )
 TIMES = re.compile(r"\d+\.\d+s\b")
-
-
-@pytest.fixture(autouse=True)
-def child_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-    monkeypatch.delenv("XPT_REPORT", raising=False)
-    monkeypatch.delenv("XPT_NO_RECORD", raising=False)
 
 
 def pytest_run(pytester: pytest.Pytester, *args: str, stdin: bytes = b"") -> pytest.RunResult:

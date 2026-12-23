@@ -10,8 +10,6 @@ import (
 	"sync"
 )
 
-func runDirectory() string { return os.Getenv("XPT_RUN_DIR") }
-
 var writing sync.Mutex
 
 type observation struct {

@@ -7,12 +7,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from xpt import stored
 from xpt.atomic import replace
 from xpt.flaky import accept_reason
 from xpt.group import Group
 from xpt.record import state_directory
 from xpt.rewrite import Outcome, rewrite
-from xpt.site import Unlocatable
+from xpt.site import CallSite, Unlocatable
 from xpt.suspect import suspect
 
 
@@ -45,6 +46,7 @@ def accept(
     given = tuple(groups)
     outcomes: dict[int, Outcome] = {}
     by_path: dict[str, list[int]] = defaultdict(list)
+    kept: list[tuple[int, str]] = []
     for i, g in enumerate(given):
         site = g.site
         if not g.acceptable or isinstance(site, Unlocatable):
@@ -53,14 +55,20 @@ def accept(
             outcomes[i] = Outcome(g, "suspect", found.reason + _FORCE_HINT)
         elif not force and g.volatile:
             outcomes[i] = Outcome(g, "suspect", accept_reason(g.volatile))
+        elif site.file:
+            kept.append((i, site.file))
         else:
             by_path[site.path].append(i)
     changed = []
     with lock(state_directory(root) / "accept.lock"):
         for path, indexes in sorted(by_path.items()):
-            done = _accept_file(root, path, [given[i] for i in indexes], dry_run)
+            done = _accept_file(root, path, [given[i] for i in indexes], dry_run, force)
             outcomes.update(zip(indexes, done.outcomes, strict=True))
             if done.changed:
+                changed.append(path)
+        for i, path in kept:
+            outcomes[i], wrote = _accept_stored(root, path, given[i], dry_run)
+            if wrote:
                 changed.append(path)
     return AcceptResult(tuple(outcomes[i] for i in range(len(given))), tuple(changed))
 
@@ -94,7 +102,29 @@ class _FileResult:
     changed: bool
 
 
-def _accept_file(root: Path, path: str, groups: list[Group], dry_run: bool) -> _FileResult:
+def _accept_stored(root: Path, path: str, group: Group, dry_run: bool) -> tuple[Outcome, bool]:
+    """Write a value kept by `expect.file()`, and say whether the file changed."""
+    file = (root / path).resolve()
+    if not file.is_relative_to(root.resolve()):
+        return Outcome(group, "skipped", f"{path} is not under {root.as_posix()}."), False
+    try:
+        new, old = stored.encode(path, group.actuals[0]), stored.read(file)
+        if new == old:
+            return Outcome(group, "already_accepted", ""), False
+        if not isinstance(group.site, CallSite) or stored.sha(old) != group.site.arg_sha:
+            reason = f"{path} changed since the run. Run the tests again."
+            return Outcome(group, "stale", reason), False
+        if not dry_run:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            replace(file, new)
+    except OSError as error:
+        return Outcome(group, "skipped", f"{path} could not be written: {error.strerror}."), False
+    return Outcome(group, "accepted", ""), True
+
+
+def _accept_file(
+    root: Path, path: str, groups: list[Group], dry_run: bool, force: bool
+) -> _FileResult:
     def skipped(reason: str) -> _FileResult:
         return _FileResult(tuple(Outcome(g, "skipped", reason) for g in groups), False)
 
@@ -107,7 +137,7 @@ def _accept_file(root: Path, path: str, groups: list[Group], dry_run: bool) -> _
         data = file.read_bytes()
     except OSError as error:
         return skipped(f"{path} could not be read: {error.strerror}.")
-    planned = rewrite(path, data, groups)
+    planned = rewrite(path, data, groups, force=force)
     if planned.data == data:
         return _FileResult(planned.outcomes, False)
     if dry_run:

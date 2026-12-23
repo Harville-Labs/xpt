@@ -64,13 +64,23 @@ class Where:
 
 @dataclass(frozen=True, slots=True)
 class Failure:
-    """One failed test phase, or one collection error when `when` is "collect"."""
+    """One failed test phase, or one collection error when `when` is "collect".
+
+    `rest` is what went wrong in the same test after `where`. `subtest` is how pytest labels
+    the subtest that failed, such as `(i=0)`, or "" for the test itself.
+    """
 
     test: str
     when: str
     where: Where
     output: tuple[tuple[str, str], ...]
     traceback: str
+    rest: tuple[Where, ...] = ()
+    subtest: str = ""
+
+    @property
+    def places(self) -> tuple[Where, ...]:
+        return (self.where, *self.rest)
 
 
 def streams(sections: Iterable[tuple[str, str]]) -> tuple[tuple[str, str], ...]:

@@ -12,6 +12,7 @@ from xpt.flaky import Volatile
 from xpt.flaky import mark as mark_flaky
 from xpt.frames import keep
 from xpt.group import Group, group
+from xpt.record import Observation
 from xpt.render import accept_json, change_json, flaky_lines, group_json, outcome_lines
 from xpt.report import MAX_CHANGES, MAX_CHARS, changes, cut, head, show
 from xpt.rewrite import Outcome
@@ -49,7 +50,8 @@ def limits(verbosity: int) -> Limits:
 class Session:
     """A finished pytest session, as the report needs it. `created` and `accepted` are what
     `--expect-create` and `--expect-accept` wrote after the session, None without the flag.
-    `flaky` holds the volatile paths of the run's call sites, found against earlier runs."""
+    `flaky` holds the volatile paths of the run's call sites, found against earlier runs, and
+    `passed` the passes of calls that failed for another case."""
 
     failures: tuple[Failure, ...]
     counts: tuple[str, ...]
@@ -60,13 +62,18 @@ class Session:
     created: AcceptResult | None = None
     accepted: Accepted | None = None
     flaky: Mapping[SiteKey, tuple[Volatile, ...]] = field(default_factory=dict)
+    passed: tuple[Observation, ...] = ()
 
 
 def expect_groups(session: Session) -> dict[SiteKey, Group]:
-    found = session.failures
-    observations = [d.observation for f in found if isinstance(d := f.where.detail, Expected)]
-    groups = mark_flaky(mark(group(observations), session.rejected), session.flaky)
+    observed = [*_observed(session), *session.passed]
+    groups = mark_flaky(mark(group(observed), session.rejected), session.flaky)
     return {g.site.key: g for g in groups if not isinstance(g.site, Unlocatable)}
+
+
+def _observed(session: Session) -> list[Observation]:
+    places = [w for f in session.failures for w in f.places]
+    return [w.detail.observation for w in places if isinstance(w.detail, Expected)]
 
 
 def report_lines(session: Session, lim: Limits) -> Lines:
@@ -84,9 +91,7 @@ def footer(session: Session, groups: dict[SiteKey, Group]) -> str:
     counts = ", ".join(session.counts) or "no tests ran"
     notes = _written_notes(session.created, session.accepted)
     line = " ".join([f"{counts} in {session.seconds:.2f}s.", *notes])
-    observed = [
-        d.observation for f in session.failures if isinstance(d := f.where.detail, Expected)
-    ]
+    observed = _observed(session)
     if session.run is None or not observed:
         return line
     ids = sorted(g.id for g in _pending(session, groups).values() if g.id)
@@ -165,23 +170,30 @@ def _sites(created: AcceptResult, *statuses: str) -> list[CallSite]:
 
 
 def _entries(failures: Sequence[Failure]) -> list[tuple[Failure, list[Failure]]]:
-    """Fold parametrized cases that fail the same way into the first case."""
-    entries: dict[tuple[object, ...], tuple[Failure, list[Failure]]] = {}
+    """Fold parametrized cases and subtests that fail the same way into the first one."""
+    entries: list[tuple[Failure, list[Failure]]] = []
+    folded: dict[tuple[object, ...], list[Failure]] = {}
     for f in failures:
         match = _CASE.match(f.test)
-        if match is None:
-            entries[(f.test, f.when)] = (f, [])
+        if match is None and not f.subtest:
+            entries.append((f, []))
             continue
-        key = (match["base"], f.when, f.where.path, f.where.line, _kind(f))
-        if key in entries:
-            entries[key][1].append(f)
+        places = tuple((w.path, w.line, _kind(w)) for w in f.places)
+        key = (match["base"] if match else f.test, bool(f.subtest), f.when, places)
+        if key in folded:
+            folded[key].append(f)
         else:
-            entries[key] = (f, [])
-    return list(entries.values())
+            folded[key] = []
+            entries.append((f, folded[key]))
+    return entries
 
 
-def _kind(f: Failure) -> str:
-    detail = f.where.detail
+def _named(f: Failure) -> str:
+    return f"{f.test} {f.subtest}" if f.subtest else f.test
+
+
+def _kind(w: Where) -> str:
+    detail = w.detail
     return detail.type if isinstance(detail, Raised) else type(detail).__name__
 
 
@@ -195,14 +207,10 @@ def _block(
     label = "FAILED" if f.when == "call" else "ERROR"
     phase = "" if f.when == "call" else f" ({f.when})"
     at = _at(f.where)
-    lines = [f"{label} {f.test}{phase}" + ("" if at == f.test else f"  {at}")]
-    if f.where.source:
-        lines.append(f"  > {cut(f.where.source, lim.width)}")
-    detail = _detail(f, groups, lim)
-    lines += detail
-    lines += _accept_command(f, pending)
-    if f.where.cause:
-        lines.append(f"  caused by: {cut(f.where.cause, lim.message)}")
+    lines = [f"{label} {_named(f)}{phase}" + ("" if at == f.test else f"  {at}")]
+    detail = _detail(f.where, groups, lim)
+    lines += _place(f.where, detail, pending, lim)
+    lines += _rest(f, groups, pending, lim)
     for stream, text in f.output:
         lines += [f"  {stream}: {cut(line, lim.width)}" for line in _tail(text, lim.output)]
     lines += _cases(detail, cases, groups, lim)
@@ -211,8 +219,50 @@ def _block(
     return lines
 
 
-def _accept_command(f: Failure, pending: dict[SiteKey, Group]) -> Lines:
-    detail = f.where.detail
+def _place(w: Where, detail: Lines, pending: dict[SiteKey, Group], lim: Limits) -> Lines:
+    lines = [f"  > {cut(w.source, lim.width)}"] if w.source else []
+    lines += [*detail, *_accept_command(w, pending)]
+    if w.cause:
+        lines.append(f"  caused by: {cut(w.cause, lim.message)}")
+    return lines
+
+
+def _rest(
+    f: Failure, groups: dict[SiteKey, Group], pending: dict[SiteKey, Group], lim: Limits
+) -> Lines:
+    """What went wrong in the test after its first failure. A call that failed again, as in a
+    loop, adds one line under its first failure for each value not shown yet."""
+    first: dict[tuple[object, ...], Lines] = {}
+    again: dict[tuple[object, ...], Lines] = {}
+    blocks: dict[tuple[object, ...], Lines] = {}
+    for i, w in enumerate(f.places):
+        detail = _detail(w, groups, lim)
+        key = (w.path, w.line, _kind(w)) if isinstance(w.detail, Expected) else (i,)
+        if key in first:
+            brief = _brief(detail, first[key])
+            if brief and brief not in again[key]:
+                again[key].append(brief)
+            continue
+        first[key], again[key] = detail, []
+        head_line = [] if i == 0 else [f"  then {_at(w)}"]
+        blocks[key] = head_line + ([] if i == 0 else _place(w, detail, pending, lim))
+    lines: Lines = []
+    for key, block in blocks.items():
+        shown = again[key] if lim.changes is None else again[key][: lim.changes]
+        lines += [*block, *(f"  also: {brief}" for brief in shown)]
+        if hidden := len(again[key]) - len(shown):
+            lines.append(f"  ... {hidden} more value{'' if hidden == 1 else 's'}")
+    return lines
+
+
+def _brief(mine: Lines, first: Lines) -> str | None:
+    """The first line of a failure that differs from the failure it is listed under."""
+    pairs = zip(mine, first, strict=False)
+    return next((m.strip() for m, theirs in pairs if m != theirs), None)
+
+
+def _accept_command(w: Where, pending: dict[SiteKey, Group]) -> Lines:
+    detail = w.detail
     if not isinstance(detail, Expected) or not isinstance(
         site := detail.observation.site, CallSite
     ):
@@ -231,11 +281,10 @@ def _cases(
     limit = len(cases) if lim.changes is None else lim.changes
     lines = []
     for case in cases[:limit]:
-        pairs = zip(_detail(case, groups, lim), first, strict=False)
-        brief = next((mine.strip() for mine, theirs in pairs if mine != theirs), None)
+        brief = _brief(_detail(case.where, groups, lim), first)
         if brief and isinstance(detail := case.where.detail, Raised):
             brief = brief.removeprefix(f"{detail.type}: ")
-        lines.append(f"  also fails: {case.test}" + (f"  {brief}" if brief else ""))
+        lines.append(f"  also fails: {_named(case)}" + (f"  {brief}" if brief else ""))
     hidden = len(cases) - limit
     if hidden > 0:
         lines.append(f"  ... {hidden} more case{'' if hidden == 1 else 's'}")
@@ -256,8 +305,8 @@ def _frame(at: str, function: str | None) -> str:
     return f"{at} {function}" if function else at
 
 
-def _detail(f: Failure, groups: dict[SiteKey, Group], lim: Limits) -> Lines:
-    detail = f.where.detail
+def _detail(w: Where, groups: dict[SiteKey, Group], lim: Limits) -> Lines:
+    detail = w.detail
     match detail:
         case Expected():
             o = detail.observation
@@ -274,6 +323,8 @@ def _detail(f: Failure, groups: dict[SiteKey, Group], lim: Limits) -> Lines:
                 lines += [f"  actual: {show(o.actual, lim.width)}", *note]
             else:
                 lines.append(f"  {cut(o.detail, lim.message)}")
+            if g and g.status == "conflict":
+                lines.append(f"  {cut(g.detail, lim.message)}")
             return lines + (flaky_lines(g.volatile, lim.changes) if g else [])
         case Compared():
             found = diff(detail.left, detail.right)
@@ -330,11 +381,20 @@ def _failure_json(f: Failure, groups: dict[SiteKey, Group]) -> dict[str, Json]:
     data: dict[str, Json] = {
         "test": f.test,
         "when": f.when,
-        **where_json(f.where),
+        **_where_data(f.where, groups),
         "output": dict(f.output),
         "traceback": f.traceback,
     }
-    detail = f.where.detail
+    if f.subtest:
+        data["subtest"] = f.subtest
+    if f.rest:
+        data["rest"] = [_where_data(w, groups) for w in f.rest]
+    return data
+
+
+def _where_data(w: Where, groups: dict[SiteKey, Group]) -> dict[str, Json]:
+    data = where_json(w)
+    detail = w.detail
     if isinstance(detail, Expected) and not isinstance(detail.observation.site, Unlocatable):
         g = groups.get(detail.observation.site.key)
         if g is not None:

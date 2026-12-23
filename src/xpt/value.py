@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import math
 from dataclasses import dataclass
@@ -32,6 +34,11 @@ class Float:
 @dataclass(frozen=True, slots=True)
 class Bool:
     v: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Bytes:
+    v: bytes
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +80,7 @@ class Ref:
     type: str
 
 
-Value = Str | Int | Float | Bool | Null | Seq | Set | Dict | Dataclass | Ref
+Value = Str | Bytes | Int | Float | Bool | Null | Seq | Set | Dict | Dataclass | Ref
 
 Json = object
 
@@ -81,7 +88,22 @@ SPECIAL_FLOATS = ("nan", "inf", "-inf")
 
 
 def to_json(value: Value) -> Json:
+    return _json(value, plain=False)
+
+
+def to_plain_json(value: Value) -> Json:
+    """`to_json` for people to read: a dict of string keys is a plain object, unless it has one
+    key and so could be taken for a tag. `from_json` reads both."""
+    return _json(value, plain=True)
+
+
+def _json(value: Value, plain: bool) -> Json:
+    def each(items: tuple[Value, ...]) -> list[Json]:
+        return [_json(i, plain) for i in items]
+
     match value:
+        case Bytes(v):
+            return {"bytes": base64.b64encode(v).decode("ascii")}
         case Str(v) | Int(v) | Bool(v):
             return v
         case Float(text) if text in SPECIAL_FLOATS:
@@ -91,15 +113,16 @@ def to_json(value: Value) -> Json:
         case Null():
             return None
         case Seq("list", items):
-            return [to_json(i) for i in items]
+            return each(items)
         case Seq(kind, items) | Set(kind, items):
-            return {kind: [to_json(i) for i in items]}
+            return {kind: each(items)}
         case Dict(items) if all(isinstance(k, Str) for k, _ in items):
-            return {"dict": {cast(Str, k).v: to_json(v) for k, v in items}}
+            named = {cast(Str, k).v: _json(v, plain) for k, v in items}
+            return named if plain and len(named) != 1 else {"dict": named}
         case Dict(items):
-            return {"dict": [[to_json(k), to_json(v)] for k, v in items]}
+            return {"dict": [[_json(k, plain), _json(v, plain)] for k, v in items]}
         case Dataclass(name, fields):
-            return {name: {f: to_json(v) for f, v in fields}}
+            return {name: {f: _json(v, plain) for f, v in fields}}
         case Ref(name):
             return {"ref": name}
 
@@ -129,6 +152,8 @@ def from_json(data: object) -> Value:
         case dict() if len(data) == 1:
             [(tag, payload)] = data.items()
             return _tagged(tag, payload)
+        case dict():
+            return Dict(tuple((Str(k), from_json(v)) for k, v in _fields(data)))
     raise InvalidValue(f"expected a JSON value or a one-key tagged object, got {data!r}")
 
 
@@ -142,6 +167,11 @@ def _tagged(tag: object, payload: object) -> Value:
             return Set.of("frozenset", list(_items(payload)))
         case "float", str() if payload in SPECIAL_FLOATS:
             return Float(payload)
+        case "bytes", str():
+            try:
+                return Bytes(base64.b64decode(payload, validate=True))
+            except binascii.Error as error:
+                raise InvalidValue(f"bytes are base64 text, got {payload!r}: {error}") from None
         case "dict", dict():
             return Dict(tuple((Str(k), from_json(v)) for k, v in _fields(payload)))
         case "dict", list():
@@ -158,7 +188,7 @@ def _tagged(tag: object, payload: object) -> Value:
             return Dataclass(tag, fields)
     raise InvalidValue(
         f"unknown tagged value {{{tag!r}: {payload!r}}}. Tags are tuple, set, frozenset, "
-        'float, dict, ref, or a dataclass type like "module:Qualname".'
+        'float, bytes, dict, ref, or a dataclass type like "module:Qualname".'
     )
 
 

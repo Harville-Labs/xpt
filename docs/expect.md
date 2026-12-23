@@ -19,13 +19,31 @@ with expect.raises():  # the same for a block of statements
 
 Pass `expected` as the second positional argument or as `expected=`. When accepting, xpt replaces the argument where it is.
 
+## Every failure in one run
+
+In a pytest test function, the test runs on after a failing `expect` and fails when it ends. The report lists every failing call, and one `xpt accept` writes them all. If the test then raises, that error is listed after them.
+
+A call that runs many times, as in a loop, is one call site. If its values differ, or it passes for one value and fails for another, xpt reports a conflict and lists each value. Give each case its own `expect`, or pass [`key=`](#parametrized-tests) so one dict holds every case.
+
+These tests still stop at the first failure:
+
+- Hypothesis tests, tests that use the `subtests` fixture, and `unittest.TestCase` methods, which act on the exception themselves.
+- Any test run with `--pdb`, so the debugger opens at the failing call.
+- Any test run with `--expect-stop`. Use it when a test catches the failure on purpose, such as a retry helper or `pytest.raises(AssertionError)` around an `expect`.
+
+A test also stops after 100 failing calls.
+
 ## Values xpt can record
 
 | Type | Notes |
 |---|---|
 | `str`, `int`, `float`, `bool`, `None` | `True` and `1` are different values. `nan`, `inf`, and `-0.0` round-trip. |
 | `complex` | Written as `complex(real=1.0, imag=2.0)`. |
+| `bytes` | Written as `b"abc"`. |
 | `list`, `tuple`, `dict` | Order is kept. Dict keys can be any supported value. |
+| Named tuples, `types.SimpleNamespace` | Written as `Size(w=1, h=2)` and `SimpleNamespace(a=1)`. |
+| Compiled patterns | Written as `re.compile("a+")`, with `flags=` when it has any. |
+| Classes | Written by name, `int` or `Size`, when the class can be imported by that name. |
 | `set`, `frozenset` | Members are sorted when written, so the source does not depend on hash order. |
 | Dataclasses | Must compare by value (`eq=True`, the default) and have every field in `__init__`. |
 | NumPy arrays and scalars, PyTorch tensors | Written as `np.array([...], dtype="float32")` or `torch.tensor([...], dtype=torch.float32)`. An array over 10,000 elements is written as a digest instead (see [Large arrays](#large-arrays)). Complex dtypes are written with `complex(...)` elements. A tensor on a device other than the CPU adds `device="mps:0"`. A NumPy scalar is recorded as the Python number it holds. |
@@ -45,6 +63,22 @@ Register its class with xpt.register or expect a field of it instead.
 ```
 
 For any other type, expect a field or a plain conversion of the value, for example `expect(str(value))` or `expect(dataclasses.asdict(obj))`.
+
+Two instances of a class with no `__eq__` are never equal, so xpt refuses them and suggests `vars(obj)`.
+
+### Large values
+
+Pass `expect.file` to keep a value in its own file, relative to the test file:
+
+```python
+def test_report():
+    expect(build_rows(), expect.file("data/rows.json"))
+    expect(render_page(), expect.file("data/page.html"))
+```
+
+A `.json` file holds any value xpt can record. Any other file holds text or bytes exactly as they are. `xpt accept` writes the file and leaves the test alone, and refuses if the file changed since the run. A file outside the project is never written. In a parametrized test, name a file per case: `expect.file(f"{name}.json")`.
+
+`xpt accept` refuses to add more than 200 lines to a test and suggests `expect.file`. `--force` writes them anyway.
 
 ### Your own classes
 

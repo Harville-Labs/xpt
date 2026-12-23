@@ -12,6 +12,10 @@ Values use xpt's recorded form. It is plain JSON where JSON can say the type, an
 | `(1,)` | `{"tuple": [1]}` |
 | `{1: "x"}` | `{"dict": [[1, "x"]]}` |
 | `float("nan")` | `{"float": "nan"}` |
+| `b"abc"` | `{"bytes": "YWJj"}`, in base64 |
+| `Size(1, 2)`, a named tuple from module `shop` | `{"shop:Size": {"w": 1, "h": 2}}` |
+| `re.compile("a+", re.I)` | `{"re:compile": {"": "a+", "flags": 2}}` |
+| `int` | `{"ref": "builtins:int"}` |
 | `Point(1, "a")` from module `values` | `{"values:Point": {"x": 1, "y": "a"}}` |
 | `ValueError("bad", 3)` | `{"builtins:ValueError": {"*": {"tuple": ["bad", 3]}}}` |
 | `datetime(2000, 1, 2, 3, tzinfo=timezone.utc)` | `{"datetime:datetime": {"year": 2000, "month": 1, "day": 2, "hour": 3, "minute": 0, "second": 0, "microsecond": 0, "tzinfo": {"ref": "datetime:timezone.utc"}}}` |
@@ -27,6 +31,8 @@ Values use xpt's recorded form. It is plain JSON where JSON can say the type, an
 | `Perm.R \| Perm.W` from module `shop` | `{"shop:Perm": {"": 3}}` |
 
 A constructor call's field `""` is its one positional argument and adds no step to a path. A date or time records every field, so a diff reads `value.hour: 0 -> 12`. `tzinfo` is left out when it is `None` and `fold` when it is 0. The integer fields must be in range and a `timedelta` normalized, as Python stores it. A UUID is its lowercase hyphenated text, a decimal is `str(Decimal)`, which keeps the exponent, and a path is its text with forward slashes. Reading a record refuses any of these that is malformed or not in that canonical form, rather than writing a different value than was recorded.
+
+A file written by `expect.file("x.json")` uses the same form, except that a dict of string keys is a plain object unless it has exactly one key.
 
 `expected` is left out when there is none, so a recorded `None` stays distinct from a missing expectation.
 
@@ -61,6 +67,7 @@ A constructor call's field `""` is its one positional argument and adds no step 
 ```
 
 - `status` is one of `missing`, `mismatch`, `conflict`, `unsupported`, `returned`, or `unlocatable`.
+- `site.file` is the file that holds the expected value, when the call uses `expect.file`.
 - `acceptable` is true for `missing` and `mismatch`.
 - `detail` says why a group can't be accepted.
 - `actuals` holds the distinct actual values, one when every call agreed.
@@ -114,7 +121,7 @@ A constructor call's field `""` is its one positional argument and adds no step 
 }
 ```
 
-Each accept outcome also has [`changed_code`](#changed-code). An accept outcome's `status` is `accepted`, `already_accepted`, `stale`, `skipped`, or `suspect`, and `reason` says why it wasn't written. A `suspect` reason names the path and the rule, as in `value["items"] is empty where the expected value had items (rule: empty).` or `value["created_at"] changed between 2 runs with no source change (rule: flaky).`
+Each accept outcome also has [`changed_code`](#changed-code). An accept outcome's `status` is `accepted`, `already_accepted`, `stale`, `skipped`, `suspect`, or `large`, and `reason` says why it wasn't written. A `suspect` reason names the path and the rule, as in `value["items"] is empty where the expected value had items (rule: empty).` or `value["created_at"] changed between 2 runs with no source change (rule: flaky).`
 
 With `--verify`, the accept object also has `verify`:
 

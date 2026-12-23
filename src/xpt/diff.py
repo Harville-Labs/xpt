@@ -8,7 +8,7 @@ from typing import Literal
 from xpt import native
 from xpt.path import Attr, Index, Key, Path, field_path
 from xpt.tolerance import EXACT, Tolerance
-from xpt.value import Bool, Dataclass, Dict, Float, Int, Null, Ref, Seq, Set, Str, Value
+from xpt.value import Bool, Bytes, Dataclass, Dict, Float, Int, Null, Ref, Seq, Set, Str, Value
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +57,8 @@ def norm(value: Value) -> Hashable:
             return ("float", "nan")
         case Float():
             return value.v
+        case Bytes(v):
+            return ("bytes", v)
         case Null():
             return None
         case Dataclass(native.DECIMAL, (("", Str(text)),)):

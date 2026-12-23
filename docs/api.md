@@ -46,13 +46,13 @@ for outcome in result.outcomes:
 | Type | Fields |
 |---|---|
 | `Observation` | `run`, `test`, `site`, `status`, `expected`, `actual`, `detail` |
-| `Status` | `"missing"`, `"mismatch"`, `"unsupported"`, `"returned"` |
+| `Status` | `"missing"`, `"mismatch"`, `"unsupported"`, `"returned"`, `"passed"`. A pass is recorded only for a call that also failed for another case. |
 | `Group` | `id`, `site`, `status`, `actuals`, `expected`, `tests`, `detail`, `rejected`, and the properties `acceptable` and `offered` |
-| `GroupStatus` | `Status` plus `"conflict"` and `"unlocatable"` |
+| `GroupStatus` | `Status` without `"passed"`, plus `"conflict"` and `"unlocatable"` |
 | `CallSite` | `path`, `qualname`, `callee`, `ordinal`, `arg_sha`, `line` |
 | `Unlocatable` | `reason`, `path`, `line` |
 | `Outcome` | `group`, `status`, `reason` |
-| `OutcomeStatus` | `"accepted"`, `"already_accepted"`, `"stale"`, `"skipped"`, `"suspect"` |
+| `OutcomeStatus` | `"accepted"`, `"already_accepted"`, `"stale"`, `"skipped"`, `"suspect"`, `"large"` |
 | `RejectOutcome` | `group`, `status`, `reason` |
 | `RejectStatus` | `"rejected"`, `"already_rejected"`, `"skipped"` |
 | `Value` | The recorded value tree. |

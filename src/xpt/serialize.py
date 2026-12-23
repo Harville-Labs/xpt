@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from xpt import adapters, errors, native
 from xpt.path import Attr, Index, Key, Path
 from xpt.unsupported import UnsupportedValue, type_name
-from xpt.value import Bool, Dataclass, Dict, Float, Int, Null, Seq, Set, Str, Value
+from xpt.value import Bool, Bytes, Dataclass, Dict, Float, Int, Null, Seq, Set, Str, Value
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -24,6 +24,8 @@ def _serialize(obj: object, path: Path, active: set[int]) -> Value:
     match obj:
         case str() if exact is str:
             return Str(obj)
+        case bytes() if exact is bytes:
+            return Bytes(obj)
         case bool() if exact is bool:
             return Bool(obj)
         case int() if exact is int:
@@ -68,6 +70,15 @@ def _container(obj: object, path: Path, active: set[int]) -> Value:
         return _dataclass(obj, path, active)
     if isinstance(obj, BaseException):
         return errors.record(obj, path, lambda o, p: _serialize(o, p, active))
+    if isinstance(obj, tuple) and (names := getattr(exact, "_fields", None)):
+        values = zip(names, obj, strict=True)
+        return Dataclass(
+            type_name(exact),
+            tuple((n, _serialize(v, (*path, Attr(n)), active)) for n, v in values),
+        )
+    if exact.__eq__ is object.__eq__ and hasattr(obj, "__dict__") and not callable(obj):
+        hint = "Two of them are never equal, so expect vars() of it or one of its fields instead."
+        raise UnsupportedValue(path, f"is a {type_name(exact)}", hint)
     raise UnsupportedValue(path, f"is a {type_name(exact)}")
 
 

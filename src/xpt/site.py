@@ -13,21 +13,27 @@ from pathlib import Path
 from types import CodeType, FrameType
 from typing import Any
 
-SiteKey = tuple[str, str, str, int]
+SiteKey = tuple[str, str, str, int] | tuple[str, str, str, int, str]
 
 
 @dataclass(frozen=True, slots=True)
 class CallSite:
+    """A call in the source. `arg_sha` is the digest of its expected argument's text, or, when
+    `file` names the file under the root that holds the expected value, of that file's bytes."""
+
     path: str
     qualname: str
     callee: str
     ordinal: int
     arg_sha: str
     line: int
+    file: str = ""
 
     @property
     def key(self) -> SiteKey:
-        return (self.path, self.qualname, self.callee, self.ordinal)
+        """`file` is part of it, so one call that names a file per case is one site per file."""
+        call = (self.path, self.qualname, self.callee, self.ordinal)
+        return (*call, self.file) if self.file else call
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +94,7 @@ _Running = tuple[str, str, str, list[ast.Call], ast.Call, int]
 def _running(frame: Frame, root: Path) -> _Running | Unlocatable:
     code = frame.f_code
     filename = code.co_filename
-    path = _relative_path(filename, root)
+    path = relative_path(filename, root)
     lineno, end_lineno, col, end_col = next(
         itertools.islice(code.co_positions(), frame.f_lasti // 2, None)
     )
@@ -195,7 +201,7 @@ def _common_prefix(a: str, b: str) -> int:
     return next((i for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y), len(a))
 
 
-def _relative_path(filename: str, root: Path) -> str:
+def relative_path(filename: str, root: Path) -> str:
     if filename.startswith("<"):
         return filename
     path = Path(filename).resolve()

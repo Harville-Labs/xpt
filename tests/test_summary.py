@@ -27,7 +27,7 @@ SITE = CallSite("t.py", "test_a", "expect", 0, "ab" * 32, 3)
 
 
 def failure(test: str = "t.py::test_a", detail: Detail | None = None, **changes: object) -> Failure:
-    fields: dict[str, object] = {
+    fields: dict[str, Any] = {
         "test": test,
         "when": "call",
         "where": Where("t.py", 3, None, detail or Raised("ValueError", "bad")),
@@ -35,7 +35,7 @@ def failure(test: str = "t.py::test_a", detail: Detail | None = None, **changes:
         "traceback": "Traceback text",
     }
     fields.update(changes)
-    return Failure(**fields)  # type: ignore[arg-type]
+    return Failure(**fields)
 
 
 def session(

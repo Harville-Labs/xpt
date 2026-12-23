@@ -51,6 +51,7 @@ The `accept:` line accepts one call site, the one whose diff is right above it. 
 |---|---|---|
 | `--expect-create` | | After the session, fill every missing expectation. See [Reviewing failures](review.md#pytest-expect-create). |
 | `--expect-accept=ID[,ID...]` | | After the session, accept these call sites. Repeatable. See [Reviewing failures](review.md#pytest-expect-accept). |
+| `--expect-stop` | | End a test at its first failing `expect`. See [Every failure in one run](expect.md#every-failure-in-one-run). |
 | `--expect-no-record` | `XPT_NO_RECORD=1` | Don't record failing `expect` calls under `.xpt/`. |
 | `--xpt-report=pytest` | `XPT_REPORT=pytest` | Keep pytest's own output. The default is `xpt`. |
 | `--xpt-json=PATH` | | Also write the full report, with no limits, as [JSON](json.md#pytest-xpt-json). |

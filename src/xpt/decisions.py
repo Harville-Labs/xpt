@@ -102,12 +102,13 @@ def _append(path: Path, lines: list[str]) -> None:
 
 
 def _encode(r: Rejection, run: str) -> str:
-    path, qualname, callee, ordinal = r.site
+    path, qualname, callee, ordinal, *file = r.site
+    site = {"path": path, "qualname": qualname, "callee": callee, "ordinal": ordinal}
     record = {
         "schema_version": SCHEMA_VERSION,
         "decision": "reject",
         "run": run,
-        "site": {"path": path, "qualname": qualname, "callee": callee, "ordinal": ordinal},
+        "site": site | ({"file": file[0]} if file else {}),
         "actual_sha": r.actual_sha,
     }
     return json.dumps(record, ensure_ascii=False)
@@ -119,10 +120,11 @@ def _decode(data: object) -> Rejection:
     if decision != "reject":
         raise ValueError(f'decision must be "reject", got {decision!r}.')
     site = json_object(record.get("site"), "site")
-    key = (
+    call = (
         json_str(site, "path"),
         json_str(site, "qualname"),
         json_str(site, "callee"),
         json_int(site, "ordinal"),
     )
+    key = (*call, json_str(site, "file")) if "file" in site else call
     return Rejection(key, json_str(record, "actual_sha"))

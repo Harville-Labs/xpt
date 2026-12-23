@@ -10,8 +10,11 @@ builds a `datetime` or a `Decimal` from typed fields to confirm they are in rang
 
 from __future__ import annotations
 
+import builtins
 import json
 import keyword
+import re
+import sys
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -20,6 +23,8 @@ from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path as FilePath
 from pathlib import PosixPath, PurePath, PurePosixPath, PureWindowsPath, WindowsPath
+from types import SimpleNamespace
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from xpt.path import Attr, Path
@@ -34,6 +39,8 @@ DECIMAL = "decimal:Decimal"
 UUID = "uuid:UUID"
 ZONEINFO = "zoneinfo:ZoneInfo"
 PATH = "pathlib:Path"
+NAMESPACE = "types:SimpleNamespace"
+REGEX = "re:compile"
 PURE_POSIX = "pathlib:PurePosixPath"
 PURE_WINDOWS = "pathlib:PureWindowsPath"
 
@@ -53,7 +60,7 @@ TIMESTAMPS = frozenset(type_id for type_id, _ in _FIELDS.values())
 WHOLE = frozenset({TIMEZONE, DECIMAL, UUID, ZONEINFO, PATH, PURE_POSIX, PURE_WINDOWS})
 """Types a diff compares as one value, because their fields mean little on their own."""
 
-IMPORTS = TIMESTAMPS | WHOLE | {UTC}
+IMPORTS = TIMESTAMPS | WHOLE | {UTC, NAMESPACE}
 """Names accept may import from the standard library when the test file binds none of them."""
 
 _CONCRETE = (FilePath, PosixPath, WindowsPath)
@@ -138,7 +145,28 @@ def record(obj: object, path: Path, recurse: Recurse) -> Value | None:
         return _text(ZONEINFO, obj.key)
     if isinstance(obj, Enum):
         return _member(obj, path, recurse)
+    if kind is SimpleNamespace:
+        named = vars(obj).items()
+        return Dataclass(NAMESPACE, tuple((n, recurse(v, (*path, Attr(n)))) for n, v in named))
+    if isinstance(obj, re.Pattern):
+        return _regex(obj, path, recurse)
+    if isinstance(obj, type) and _importable(obj):
+        return Ref(type_name(obj))
     return None
+
+
+def _regex(pattern: re.Pattern[Any], path: Path, recurse: Recurse) -> Value:
+    fields: list[tuple[str, Value]] = [("", recurse(pattern.pattern, path))]
+    if re.compile(pattern.pattern) != pattern:
+        fields.append(("flags", Int(int(pattern.flags) & ~re.UNICODE)))
+    return Dataclass(REGEX, tuple(fields))
+
+
+def _importable(cls: type) -> bool:
+    found: object = builtins if cls.__module__ == "builtins" else sys.modules.get(cls.__module__)
+    for name in cls.__qualname__.split("."):
+        found = getattr(found, name, None)
+    return found is cls
 
 
 def _text(type_id: str, text: str) -> Dataclass:

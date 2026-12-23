@@ -26,7 +26,8 @@ def group_diff(g: Group) -> Diff | None:
 
 
 def heading(id: str | None, site: CallSite | Unlocatable, status: str) -> str:
-    return f"{id or '-'}  {site.path}:{site.line}  {status}"
+    stored = f"  in {site.file}" if isinstance(site, CallSite) and site.file else ""
+    return f"{id or '-'}  {site.path}:{site.line}  {status}{stored}"
 
 
 def group_lines(g: Group, *, verbose: bool = False, full: bool = False) -> Lines:
@@ -113,18 +114,21 @@ def accept_lines(
         done = f"Dry run, would change {files}" if files else "Dry run, no files would change"
         return [*lines, f"{done} {counts}. Next: xpt accept{run_option} {target}"]
     done = f"Changed {files}" if files else "No files changed"
-    suspects = [o.group.id for o in result.outcomes if o.status == "suspect" and o.group.id]
+    refused = [o for o in result.outcomes if o.status in ("suspect", "large")]
+    suspects = [o.group.id for o in refused if o.group.id]
     if any(o.status == "stale" for o in result.outcomes):
         return [*lines, f"{done} {counts}. Next: run the tests, then xpt failures."]
     if suspects:
         force = f"xpt accept{run_option} --force {' '.join(suspects)}"
-        return [*lines, f"{done} {counts}. Next: {_fix(result.outcomes)}, or run {force}."]
+        return [*lines, f"{done} {counts}. Next: {_fix(refused)}, or run {force}."]
     if verified:
         return [*lines, f"{done} {counts}."]
     return [*lines, f"{done} {counts}. Next: run the tests."]
 
 
 def _fix(outcomes: Sequence[Outcome]) -> str:
+    if all(o.status == "large" for o in outcomes):
+        return "keep large values in expect.file()"
     flaky = [bool(o.group.volatile) for o in outcomes if o.status == "suspect"]
     if all(flaky):
         return "make the tests deterministic"
@@ -280,7 +284,10 @@ def _statuses(statuses: Iterable[str]) -> str:
 
 def site_json(site: CallSite | Unlocatable) -> dict[str, Json]:
     qualname = site.qualname if isinstance(site, CallSite) else None
-    return {"path": site.path, "line": site.line, "qualname": qualname}
+    data: dict[str, Json] = {"path": site.path, "line": site.line, "qualname": qualname}
+    if isinstance(site, CallSite) and site.file:
+        data["file"] = site.file
+    return data
 
 
 def group_json(g: Group) -> dict[str, Json]:

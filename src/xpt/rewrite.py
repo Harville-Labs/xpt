@@ -13,7 +13,9 @@ from xpt.site import Unlocatable, arg_sha, expected_arg, find_call, in_with, sco
 from xpt.source import display_width, to_source
 from xpt.value import Dataclass, Dict, Ref, Seq, Set, Value
 
-OutcomeStatus = Literal["accepted", "already_accepted", "stale", "skipped", "suspect"]
+OutcomeStatus = Literal["accepted", "already_accepted", "stale", "skipped", "suspect", "large"]
+
+MAX_ADDED_LINES = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,13 +83,13 @@ class _File:
         return ast.get_source_segment(self.text, node) or ""
 
 
-def rewrite(path: str, data: bytes, groups: Sequence[Group]) -> Rewrite:
+def rewrite(path: str, data: bytes, groups: Sequence[Group], *, force: bool = False) -> Rewrite:
     """Plan every accepted change to one file and apply them, last offset first."""
     bom = codecs.BOM_UTF8 if data.startswith(codecs.BOM_UTF8) else b""
     file = _read(path, data[len(bom) :])
     if isinstance(file, str):
         return Rewrite(data, tuple(Outcome(g, "skipped", file) for g in groups))
-    planned = [_plan(file, g) for g in groups]
+    planned = [_plan(file, g, force) for g in groups]
     outcomes = [o for o, _ in planned]
     kept: list[_Edit] = []
     lowest = len(file.data) + 1
@@ -207,7 +209,7 @@ def _modules(tree: ast.Module) -> dict[str, str]:
     return found
 
 
-def _plan(file: _File, group: Group) -> tuple[Outcome, _Edit | None]:
+def _plan(file: _File, group: Group, force: bool) -> tuple[Outcome, _Edit | None]:
     site = group.site
     if not group.acceptable or isinstance(site, Unlocatable):
         return Outcome(group, "skipped", group.detail), None
@@ -227,6 +229,13 @@ def _plan(file: _File, group: Group) -> tuple[Outcome, _Edit | None]:
         return Outcome(group, "already_accepted", ""), None
     if arg_sha(file.text, call) != site.arg_sha:
         return Outcome(group, "stale", f"{where} changed since the run. Run the tests again."), None
+    added = edit.text.count(b"\n") - file.data[edit.start : edit.end].count(b"\n")
+    if added > MAX_ADDED_LINES and not force:
+        reason = (
+            f'it would add {added} lines to {file.path}. Pass expect.file("NAME.json") as the '
+            "expected value to keep it in its own file, or accept it with --force."
+        )
+        return Outcome(group, "large", reason), None
     return Outcome(group, "accepted", ""), edit
 
 

@@ -14,7 +14,7 @@ Each call site has a short id such as `b211`. The id is a hash of the file, the 
 |---|---|---|
 | `missing` | `expect(actual)` with no expected value | yes |
 | `mismatch` | The values differ | yes |
-| `conflict` | The call ran more than once with different values, or the file changed during the run | no |
+| `conflict` | The call ran more than once with different values, or passed for one and failed for another, or the file changed during the run | no |
 | `unsupported` | The value has a type xpt can't record, or is over 1 MB | no |
 | `returned` | `expect.raises(fn)` called `fn` and it returned instead of raising, or a `with expect.raises():` block finished | no |
 | `unlocatable` | xpt can't find the call in the source | no |

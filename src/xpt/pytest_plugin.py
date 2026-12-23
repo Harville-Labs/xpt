@@ -2,13 +2,25 @@ from __future__ import annotations
 
 import linecache
 import os
+import traceback
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from xpt import affected, changes, decisions, flaky, frames, record, report, trace, uncovered
+from xpt import (
+    affected,
+    changes,
+    decisions,
+    flaky,
+    frames,
+    pending,
+    record,
+    report,
+    trace,
+    uncovered,
+)
 from xpt.accept import Accepted, after_session
 from xpt.deterministic import Pinned, deterministic
 from xpt.diff import diff
@@ -51,6 +63,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--expect-no-record",
         action="store_true",
         help="Do not record failing expect() calls under .xpt/.",
+    )
+    group.addoption(
+        "--expect-stop",
+        action="store_true",
+        help="End a test at its first failing expect(), instead of running on and reporting "
+        "every one when the test ends.",
     )
     group.addoption(
         "--xpt-trace",
@@ -241,6 +259,46 @@ def pytest_runtest_protocol(item: pytest.Item) -> Generator[None, object, object
                 mapped[test] = lines
 
 
+@pytest.hookimpl(wrapper=True)
+def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> Generator[None, object, object]:
+    """Run a test on past its failed expect() calls, and fail it with all of them at its end."""
+    __tracebackhide__ = True
+    if _stops_at_first(pyfuncitem):
+        return (yield)
+    result, error = None, None
+    with pending.collecting() as held:
+        try:
+            result = yield
+        except (KeyboardInterrupt, GeneratorExit, pytest.exit.Exception):
+            raise
+        except BaseException as caught:
+            if not held.failed:
+                raise
+            error = caught
+    if not held.failed:
+        return result
+    first, *later_calls = held.failed
+    rest: list[BaseException] = [*later_calls]
+    if error is not None and not isinstance(error, (pytest.skip.Exception, pytest.xfail.Exception)):
+        rest.append(error)
+    if isinstance(first, ExpectationFailed):
+        first.rest = tuple(rest)
+    for later in rest:
+        first.add_note("".join(traceback.format_exception_only(later)).rstrip())
+    raise first
+
+
+def _stops_at_first(item: pytest.Function) -> bool:
+    """Whether a failing expect() must raise where it is: on request, for a debugger, or
+    because Hypothesis or a subtest block needs to see the exception."""
+    return bool(
+        item.config.getoption("expect_stop")
+        or item.config.getoption("usepdb", False)
+        or getattr(item.obj, "is_hypothesis_test", False)
+        or "subtests" in item.fixturenames
+    )
+
+
 @pytest.fixture
 def xpt_deterministic(request: pytest.FixtureRequest) -> Generator[Pinned, None, None]:
     """Pin time, random, and uuid for this test. Call `.advance(seconds)` to move the clock.
@@ -286,18 +344,23 @@ def pytest_runtest_makereport(
     compared = item.config.stash.get(_COMPARED, None)
     item.config.stash[_COMPARED] = None
     if rep.failed and item.config.stash.get(_MODE, None) == "xpt":
-        rep.xpt = where_json(_where(item, call, rep, compared))  # ty: ignore[missing-attribute]
+        found = call.excinfo
+        rep.xpt = where_json(_where(item, found, rep, compared))  # ty: ignore[missing-attribute]
+        if found is not None and isinstance(found.value, ExpectationFailed):
+            rep.xpt_rest = [  # ty: ignore[missing-attribute]
+                where_json(_where(item, pytest.ExceptionInfo.from_exception(e), rep, compared))
+                for e in found.value.rest
+            ]
     return rep
 
 
 def _where(
     item: pytest.Item,
-    call: pytest.CallInfo[None],
+    excinfo: pytest.ExceptionInfo[BaseException] | None,
     rep: pytest.TestReport,
     compared: tuple[Value, Value] | None,
 ) -> Where:
     path, line = location(rep)
-    excinfo = call.excinfo
     if excinfo is None:
         return Where(path, None if line is None else line + 1, None, Text(rep.longreprtext))
     detail = _detail(excinfo, compared)

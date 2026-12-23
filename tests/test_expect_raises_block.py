@@ -216,9 +216,6 @@ def test_accept_writes_the_exception_as_the_with_items_first_argument(
     assert "  expect.raises(): the with block finished without raising." in first.outlines
     accepted = pytester.run("xpt", "accept", "--all")
     assert any("finished without raising" in line for line in accepted.outlines)
-    # The block in test_both_forms runs once the call form before it passes.
-    pytester.runpytest_subprocess("-p", "no:cacheprovider").assert_outcomes(failed=3, passed=5)
-    pytester.run("xpt", "accept", "--all")
     assert test.read_text(encoding="utf-8").endswith(ACCEPTED)
     again = pytester.runpytest_subprocess("-p", "no:cacheprovider")
     # The innermost item caught the KeyError, so the outer one in test_items now sees none.

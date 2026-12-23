@@ -3,9 +3,9 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Iterable
 from types import TracebackType
-from typing import NoReturn, overload
+from typing import overload
 
-from xpt import errors, keyed, record, report
+from xpt import errors, keyed, pending, record, report
 from xpt.digest import Digest
 from xpt.equal import equal
 from xpt.extensions import with_extensions
@@ -20,11 +20,16 @@ _MISSING = object()
 
 
 class ExpectationFailed(AssertionError):
-    """A failed expect() call, carrying its observation for the pytest report."""
+    """A failed expect() call, carrying its observation for the pytest report.
+
+    `rest` holds what went wrong in the same test after it: later failed calls, and the
+    exception that ended the test, if any.
+    """
 
     def __init__(self, message: str, observation: Observation) -> None:
         super().__init__(message)
         self.observation = observation
+        self.rest: tuple[BaseException, ...] = ()
 
 
 class Expect:
@@ -63,6 +68,9 @@ class Expect:
         A failure is recorded under `.xpt/` for review. A helper that calls `expect` passes
         `_depth=1` so the record points at the helper's caller, and may pass `_note`, a line
         that the failure message and the record add.
+
+        In a pytest test function the test runs on after a failure and fails when it ends, so
+        one run reports every failed call. `--expect-stop` raises at the first one instead.
         """
         __tracebackhide__ = True
         how = options(atol, rtol, ignore, unordered)
@@ -141,9 +149,10 @@ class Expect:
                 f"{type(fn).__name__}."
             )
         raised, caught = _call(fn, expected)
-        if not raised:
+        if raised:
+            _compare(caught, expected, subclass, how, frame)
+        else:
             _returned(caught, expected, how, frame)
-        _compare(caught, expected, subclass, how, frame)
         return None
 
 
@@ -169,6 +178,7 @@ class Raises:
         expected, how, where = self._expected, self._how, self._where
         if error is None:
             _finished(expected, how, where)
+            return False
         if not _catches(error, expected):
             return False
         try:
@@ -291,10 +301,16 @@ def _fail(
         message = f"{message}\n  {note}"
     observation = _observe(how, frame, status, stored, seen, note, case)
     problem = _save(observation)
-    raise ExpectationFailed(f"{message}\n{problem}" if problem else message, observation)
+    _end(ExpectationFailed(f"{message}\n{problem}" if problem else message, observation))
 
 
-def _returned(value: object, expected: object, how: Options, frame: Frame) -> NoReturn:
+def _end(failed: ExpectationFailed) -> None:
+    __tracebackhide__ = True
+    if not pending.defer(failed):
+        raise failed
+
+
+def _returned(value: object, expected: object, how: Options, frame: Frame) -> None:
     """Fail an expect.raises() whose function returned `value`, recording what it returned."""
     __tracebackhide__ = True
     called = called_text(frame, record.recorder.root) or "the function"
@@ -309,7 +325,7 @@ def _returned(value: object, expected: object, how: Options, frame: Frame) -> No
     _not_raised(message, want, how, frame, got)
 
 
-def _finished(expected: object, how: Options, where: WithItem) -> NoReturn:
+def _finished(expected: object, how: Options, where: WithItem) -> None:
     """Fail a `with expect.raises():` block that finished without raising."""
     __tracebackhide__ = True
     want = None if expected is _MISSING else how.prepare(serialize(expected))
@@ -320,8 +336,8 @@ def _finished(expected: object, how: Options, where: WithItem) -> NoReturn:
 
 def _not_raised(
     message: str, want: Value | None, how: Options, frame: Frame, got: Value | None = None
-) -> NoReturn:
+) -> None:
     __tracebackhide__ = True
     observation = _observe(how, frame, "returned", want, got, message)
     note = _save(observation)
-    raise ExpectationFailed(f"{message}\n{note}" if note else message, observation)
+    _end(ExpectationFailed(f"{message}\n{note}" if note else message, observation))

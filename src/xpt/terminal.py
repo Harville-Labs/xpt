@@ -239,12 +239,31 @@ def swap(reporter: Any, cls: type[AgentReporter], json_path: str | None) -> None
 def _failure(rep: Any) -> Failure:
     when = getattr(rep, "when", None) or "collect"
     payload = getattr(rep, "xpt", None)
+    rest = tuple(map(where_from_json, getattr(rep, "xpt_rest", ())))
     if payload is not None:
         where = where_from_json(payload)
     else:
         path, line = location(rep)
         where = Where(path, None if line is None else line + 1, None, Text(_text(rep)))
-    return Failure(record.base_nodeid(rep.nodeid), when, where, streams(rep.sections), _text(rep))
+    test = record.base_nodeid(rep.nodeid)
+    return Failure(
+        test,
+        when,
+        where,
+        streams(rep.sections),
+        _text(rep),
+        rest,
+        _subtest(getattr(rep, "context", None)),
+    )
+
+
+def _subtest(context: Any) -> str:
+    """The label pytest prints for a subtest, from its report's `msg` and `kwargs`."""
+    if context is None:
+        return ""
+    message = [] if context.msg is None else [f"[{context.msg}]"]
+    values = ", ".join(f"{k}={v}" for k, v in context.kwargs.items())
+    return " ".join([*message, *([f"({values})"] if values else [])]) or "(<subtest>)"
 
 
 def _text(rep: Any) -> str:

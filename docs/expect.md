@@ -19,6 +19,20 @@ with expect.raises():  # the same for a block of statements
 
 Pass `expected` as the second positional argument or as `expected=`. When accepting, xpt replaces the argument where it is.
 
+## Every failure in one run
+
+In a pytest test function, the test runs on after a failing `expect` and fails when it ends. The report lists every failing call, and one `xpt accept` writes them all. If the test then raises, that error is listed after them.
+
+A call that runs many times, as in a loop, is one call site. If its values differ, xpt reports a conflict and lists each value. Give each case its own `expect`, or pass [`key=`](#parametrized-tests) so one dict holds every case.
+
+These tests still stop at the first failure:
+
+- Hypothesis tests, tests that use the `subtests` fixture, and `unittest.TestCase` methods, which act on the exception themselves.
+- Any test run with `--pdb`, so the debugger opens at the failing call.
+- Any test run with `--expect-stop`. Use it when a test catches the failure on purpose, such as a retry helper or `pytest.raises(AssertionError)` around an `expect`.
+
+A test also stops after 100 failing calls.
+
 ## Values xpt can record
 
 | Type | Notes |

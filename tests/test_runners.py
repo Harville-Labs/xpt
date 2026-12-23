@@ -19,7 +19,7 @@ needs = {
         reason="needs Bun and a built js/",
     ),
     "vitest": pytest.mark.skipif(
-        not (BIN / "vitest").exists() or not (REPO / "js/dist").is_dir(),
+        shutil.which("vitest", path=BIN) is None or not (REPO / "js/dist").is_dir(),
         reason="needs a built js/ with its packages installed",
     ),
 }
@@ -300,6 +300,20 @@ def test_a_project_that_cannot_be_found_or_read_is_an_error(
     write(tmp_path, files)
     ran = xpt(capsys, "test", "--root", str(tmp_path), *paths)
     assert (ran.code, message in ran.err) == (2, True)
+
+
+@needs["go"]
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_accept_keeps_a_formatted_go_file_formatted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], newline: str
+):
+    go_module(tmp_path)
+    path = tmp_path / "shop_test.go"
+    path.write_bytes(GO.replace("\n", newline).encode())
+    root = ("--root", str(tmp_path))
+    xpt(capsys, "test", *root)
+    assert xpt(capsys, "accept", "--all", *root).code == 0
+    assert GO_ACCEPTED.replace("\n", newline).encode() in path.read_bytes()
 
 
 @needs["go"]

@@ -162,10 +162,17 @@ def _accept_file(
 
 
 def _formatted(planned: Rewrite, before: bytes, language: Language) -> Rewrite:
-    """The planned file as the language's formatter leaves it, when it was formatted before."""
-    if planned.data == before or not language.formatter or _format(before, language) != before:
+    """The planned file as the language's formatter leaves it, when it was formatted before.
+    Formatters write Unix line ends, so a file with Windows ones gets them back."""
+    if planned.data == before or not language.formatter:
         return planned
-    return dataclasses.replace(planned, data=_format(planned.data, language) or planned.data)
+    old = before.replace(b"\r\n", b"\n")
+    if _format(old, language) != old:
+        return planned
+    new = _format(planned.data.replace(b"\r\n", b"\n"), language)
+    if new is None:
+        return planned
+    return dataclasses.replace(planned, data=new.replace(b"\n", b"\r\n") if old != before else new)
 
 
 def _format(data: bytes, language: Language) -> bytes | None:

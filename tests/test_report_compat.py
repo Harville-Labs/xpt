@@ -107,7 +107,7 @@ OPTIONS = [
     ("--tb=line",),
     ("--tb=no",),
     ("-l",),
-    ("--durations=2",),
+    ("--durations=0", "--durations-min=0"),
     ("--setup-show",),
     ("-s",),
     ("--log-cli-level=INFO",),

@@ -25,8 +25,17 @@ jobs:
         with:
           name: dist
           path: dist/
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile && npm pack
+        working-directory: js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm
+          path: js/*.tgz
+      - run: cargo package --locked
+        working-directory: rust
 
-  publish:
+  pypi:
     needs: build
     runs-on: ubuntu-latest
     environment:
@@ -40,3 +49,50 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  npm:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@harville-labs/xpt
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm
+      - run: npm publish ./*.tgz
+
+  crates-io:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/xpt
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish --locked
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  go:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/go/$GITHUB_REF_NAME" -f "sha=$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}

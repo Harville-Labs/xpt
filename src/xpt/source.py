@@ -5,10 +5,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from xpt import native
-from xpt.literal import float_literal, quote
+from xpt.literal import float_literal, quote, quote_bytes
 from xpt.path import POSITIONAL, Index, Key, Path, field_path
 from xpt.unsupported import UnsupportedValue
-from xpt.value import Bool, Dataclass, Dict, Float, Int, Null, Ref, Seq, Set, Str, Value
+from xpt.value import Bool, Bytes, Dataclass, Dict, Float, Int, Null, Ref, Seq, Set, Str, Value
 
 INDENT = 4
 
@@ -161,6 +161,8 @@ def _atom(value: Value) -> str:
             return quote(v)
         case Int(v) | Bool(v):
             return repr(v)
+        case Bytes(v):
+            return quote_bytes(v)
         case Float(text):
             return float_literal(text)
         case Null():

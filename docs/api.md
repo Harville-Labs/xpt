@@ -52,7 +52,7 @@ for outcome in result.outcomes:
 | `CallSite` | `path`, `qualname`, `callee`, `ordinal`, `arg_sha`, `line` |
 | `Unlocatable` | `reason`, `path`, `line` |
 | `Outcome` | `group`, `status`, `reason` |
-| `OutcomeStatus` | `"accepted"`, `"already_accepted"`, `"stale"`, `"skipped"`, `"suspect"` |
+| `OutcomeStatus` | `"accepted"`, `"already_accepted"`, `"stale"`, `"skipped"`, `"suspect"`, `"large"` |
 | `RejectOutcome` | `group`, `status`, `reason` |
 | `RejectStatus` | `"rejected"`, `"already_rejected"`, `"skipped"` |
 | `Value` | The recorded value tree. |

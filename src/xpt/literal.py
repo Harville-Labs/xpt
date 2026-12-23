@@ -14,6 +14,12 @@ def quote(s: str) -> str:
     return q + "".join(_escape(c, q) for c in s) + q
 
 
+def quote_bytes(b: bytes) -> str:
+    q = "'" if b.count(b'"') > b.count(b"'") else '"'
+    body = repr(b'"' + b)[3:-1].replace("\\'", "'")
+    return f"b{q}{body.replace(q, chr(92) + q)}{q}"
+
+
 def _escape(c: str, q: str) -> str:
     if c == "\\" or c == q:
         return "\\" + c

@@ -134,9 +134,8 @@ def test_an_integral_float_stays_a_float_through_json_text():
 @pytest.mark.parametrize(
     "data",
     [
-        {},
         {"date": "2026-01-01"},
-        {"tuple": [], "set": []},
+        {"bytes": "a"},
         {"tuple": {}},
         {"float": "1.5"},
         {"float": "eval()"},

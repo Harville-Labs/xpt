@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from types import TracebackType
 from typing import overload
 
-from xpt import errors, keyed, pending, record, report
+from xpt import errors, keyed, pending, record, report, stored
 from xpt.digest import Digest
 from xpt.equal import equal
 from xpt.extensions import with_extensions
@@ -13,7 +14,7 @@ from xpt.options import Options, options
 from xpt.output import output
 from xpt.record import Observation, Status
 from xpt.serialize import UnsupportedValue, serialize
-from xpt.site import Frame, WithItem, called_text, locate
+from xpt.site import CallSite, Frame, WithItem, called_text, locate, relative_path
 from xpt.value import Value
 
 _MISSING = object()
@@ -39,6 +40,7 @@ class Expect:
     with_extensions = staticmethod(with_extensions)
     output = staticmethod(output)
     exception = staticmethod(errors.build)
+    file = staticmethod(stored.file)
 
     def __call__(
         self,
@@ -64,6 +66,9 @@ class Expect:
         With `key`, `expected` is a dict from each case's key to its expected value, so one
         call in a parametrized test holds every case: `expect(double(x), {1: 2}, key=x)`.
 
+        `expected` may be `expect.file("rows.json")`, which keeps a large value in that file
+        beside the test. A `.json` file holds any value, and any other file text or bytes.
+
         Leaving out `expected` always fails, so a new expectation never passes unreviewed.
         A failure is recorded under `.xpt/` for review. A helper that calls `expect` passes
         `_depth=1` so the record points at the helper's caller, and may pass `_note`, a line
@@ -74,6 +79,11 @@ class Expect:
         """
         __tracebackhide__ = True
         how = options(atol, rtol, ignore, unordered)
+        if isinstance(expected, stored.File):
+            if key is not _MISSING:
+                raise TypeError("key= needs a dict in the source. Name a file per case instead.")
+            _check_file(actual, expected, how, sys._getframe(1 + _depth), _note)
+            return
         want = expected
         if key is not _MISSING and expected is not _MISSING:
             want = keyed.check(expected).get(key, _MISSING)
@@ -300,6 +310,34 @@ def _fail(
     if note:
         message = f"{message}\n  {note}"
     observation = _observe(how, frame, status, stored, seen, note, case)
+    problem = _save(observation)
+    _end(ExpectationFailed(f"{message}\n{problem}" if problem else message, observation))
+
+
+def _check_file(
+    actual: object, expected: stored.File, how: Options, frame: Frame, note: str
+) -> None:
+    __tracebackhide__ = True
+    rec = record.recorder
+    path = expected.beside(frame.f_code.co_filename)
+    data = stored.read(path)
+    got = how.prepare(serialize(actual))
+    stored.encode(path.name, got)
+    want = None if data is None else how.prepare(stored.decode(path, data, got))
+    if want is None:
+        status: Status = "missing"
+        message = f"{relative_path(str(path), rec.root)} does not exist. {report.missing(got)}"
+    elif (found := how.diff(want, got)).changes:
+        status, message = "mismatch", report.mismatch(found, how)
+    else:
+        return
+    if note:
+        message = f"{message}\n  {note}"
+    observation = _observe(how, frame, status, want, got, note)
+    if isinstance(observation.site, CallSite):
+        at = relative_path(str(path), rec.root)
+        site = replace(observation.site, file=at, arg_sha=stored.sha(data))
+        observation = replace(observation, site=site)
     problem = _save(observation)
     _end(ExpectationFailed(f"{message}\n{problem}" if problem else message, observation))
 

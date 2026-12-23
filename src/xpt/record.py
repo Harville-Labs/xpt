@@ -22,6 +22,7 @@ Status = Literal["missing", "mismatch", "unsupported", "returned"]
 
 SCHEMA_VERSION = 1
 MAX_RECORD_BYTES = 1_000_000
+MAX_STORED_BYTES = 16_000_000
 KEEP_RUNS = 5
 DIRECTORY = ".xpt"
 SOURCE = "source"
@@ -115,7 +116,9 @@ class Recorder:
         self.tests.add(observation.test)
         line = _encode(observation)
         size = len(line.encode("utf-8"))
-        if size > MAX_RECORD_BYTES:
+        site = observation.site
+        stored = isinstance(site, CallSite) and site.file
+        if size > (MAX_STORED_BYTES if stored else MAX_RECORD_BYTES):
             line = _encode(_without_values(observation, size))
         file = self._file or self._open()
         file.write(line + "\n")
@@ -260,6 +263,7 @@ def to_record(o: Observation) -> dict[str, object]:
 def _encode_site(site: CallSite | Unlocatable) -> dict[str, object]:
     if isinstance(site, Unlocatable):
         return {"kind": "unlocatable", "reason": site.reason, "path": site.path, "line": site.line}
+    stored = {"file": site.file} if site.file else {}
     return {
         "kind": "call",
         "path": site.path,
@@ -268,6 +272,7 @@ def _encode_site(site: CallSite | Unlocatable) -> dict[str, object]:
         "ordinal": site.ordinal,
         "arg_sha": site.arg_sha,
         "line": site.line,
+        **stored,
     }
 
 
@@ -330,6 +335,7 @@ def _decode_site(site: dict[str, object]) -> CallSite | Unlocatable:
             json_int(site, "ordinal"),
             json_str(site, "arg_sha"),
             json_int(site, "line"),
+            json_str(site, "file") if "file" in site else "",
         )
     raise ValueError(f'site.kind must be "call" or "unlocatable", got {kind!r}.')
 

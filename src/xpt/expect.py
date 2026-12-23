@@ -6,7 +6,7 @@ from dataclasses import replace
 from types import TracebackType
 from typing import overload
 
-from xpt import errors, keyed, pending, record, report, stored
+from xpt import calls, errors, keyed, pending, record, report, stored
 from xpt.digest import Digest
 from xpt.equal import equal
 from xpt.extensions import with_extensions
@@ -88,6 +88,8 @@ class Expect:
         if key is not _MISSING and expected is not _MISSING:
             want = keyed.check(expected).get(key, _MISSING)
         if want is not _MISSING and equal(actual, want, how.tolerance):
+            if key is _MISSING:
+                _passed(sys._getframe(1 + _depth), expected, how)
             return
         _fail(actual, expected, key, how, sys._getframe(1 + _depth), note=_note)
 
@@ -244,8 +246,15 @@ def _compare(caught: object, expected: object, subclass: bool, how: Options, fra
         if subclass and type(caught) is not kind and isinstance(caught, kind):
             caught = errors.retyped(caught, kind)
         if equal(caught, expected):
+            _passed(frame, expected, how)
             return
     _fail(caught, expected, _MISSING, how, frame, report.RAISES)
+
+
+def _passed(frame: Frame, expected: object, how: Options) -> None:
+    """Note the pass, unless a tolerance could let one value suit the failing cases too."""
+    if not how.tolerance:
+        calls.passed(frame, lambda: how.prepare(serialize(expected)))
 
 
 def _observe(
@@ -301,6 +310,8 @@ def _fail(
     if want is None:
         status, message = "missing", report.missing(got, case, call)
     elif not (found := how.diff(want, got)).changes and how.reshapes:
+        if case is None:
+            _passed(frame, expected, how)
         return
     elif case is None:
         status, message = "mismatch", report.mismatch(found, how, call)
@@ -311,6 +322,8 @@ def _fail(
         message = f"{message}\n  {note}"
     observation = _observe(how, frame, status, stored, seen, note, case)
     problem = _save(observation)
+    if status == "mismatch" and case is None and not how.tolerance:
+        calls.failed(frame, observation)
     _end(ExpectationFailed(f"{message}\n{problem}" if problem else message, observation))
 
 
@@ -330,6 +343,8 @@ def _check_file(
     elif (found := how.diff(want, got)).changes:
         status, message = "mismatch", report.mismatch(found, how)
     else:
+        if not how.tolerance:
+            calls.passed(frame, lambda: want, str(path))
         return
     if note:
         message = f"{message}\n  {note}"
@@ -339,6 +354,8 @@ def _check_file(
         site = replace(observation.site, file=at, arg_sha=stored.sha(data))
         observation = replace(observation, site=site)
     problem = _save(observation)
+    if status == "mismatch" and not how.tolerance:
+        calls.failed(frame, observation, str(path))
     _end(ExpectationFailed(f"{message}\n{problem}" if problem else message, observation))
 
 

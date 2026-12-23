@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from types import CodeType
 from typing import Literal, TextIO, TypeVar, cast
 
 from xpt import sources
@@ -18,7 +19,8 @@ from xpt.options import PLAIN, Options, options
 from xpt.site import CallSite, Unlocatable
 from xpt.value import Value, canonical, from_json, to_json
 
-Status = Literal["missing", "mismatch", "unsupported", "returned"]
+Status = Literal["missing", "mismatch", "unsupported", "returned", "passed"]
+"""`passed` is recorded only for a call that also failed for another case."""
 
 SCHEMA_VERSION = 1
 MAX_RECORD_BYTES = 1_000_000
@@ -27,7 +29,7 @@ KEEP_RUNS = 5
 DIRECTORY = ".xpt"
 SOURCE = "source"
 
-_STATUSES: tuple[Status, ...] = ("missing", "mismatch", "unsupported", "returned")
+_STATUSES: tuple[Status, ...] = ("missing", "mismatch", "unsupported", "returned", "passed")
 _RUN_ID = re.compile(r"\d{8}T\d{6}-[0-9a-f]{4}")
 _SHA = re.compile(r"[0-9a-f]{64}")
 
@@ -45,6 +47,14 @@ class Observation:
     detail: str
     options: Options = PLAIN
     key: Value | None = None
+
+
+@dataclass(slots=True)
+class Observed:
+    """The first pass of one call, as its test and expected value, and its first mismatch."""
+
+    passed: tuple[str, Callable[[], Value]] | None = None
+    failed: Observation | None = None
 
 
 class RecordError(ValueError):
@@ -95,6 +105,7 @@ class Recorder:
     managed: bool = False
     test: str | None = None
     tests: set[str] = field(default_factory=set, repr=False)
+    calls: dict[tuple[CodeType, int, str], Observed] = field(default_factory=dict, repr=False)
     _file: TextIO | None = field(default=None, repr=False)
 
     @classmethod
@@ -109,6 +120,7 @@ class Recorder:
         self.managed = True
         self.test = None
         self.tests = set()
+        self.calls = {}
 
     def record(self, observation: Observation) -> None:
         if not self.enabled:

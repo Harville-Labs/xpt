@@ -52,13 +52,36 @@ def test_one_run_reports_every_failed_expect_and_the_error_after_them(pytester: 
 def test_values_that_differ_between_loop_iterations_conflict_in_one_run(pytester: pytest.Pytester):
     pytester.makepyfile(test_a=LOOP)
     lines = report(pytester.runpytest())
-    assert [line for line in lines if "value" in line or "conflict" in line] == [
+    assert [line for line in lines if "value:" in line or "  conflict" in line] == [
         "  1e62  conflict",
         "  value: 9 -> 0",
         "  also: value: 9 -> 1",
         "  also: value: 9 -> 2",
     ]
     assert lines[-1] == "1 failed. Next: xpt failures"
+
+
+@pytest.mark.parametrize("cases", ["1, 2", "2, 1"])
+def test_a_loop_whose_other_cases_pass_conflicts_instead_of_offering_a_value(
+    pytester: pytest.Pytester, cases: str
+):
+    pytester.makepyfile(
+        f"from xpt import expect\n\ndef test_a():\n    for n in [{cases}]:\n        expect(n, 1)\n"
+    )
+    lines = report(pytester.runpytest())
+    assert "calls disagree on the actual value. test_a_" in "\n".join(lines)
+    assert lines[-1] == "1 failed. Next: xpt failures"
+
+
+def test_a_tolerance_lets_one_value_suit_passing_and_failing_cases(pytester: pytest.Pytester):
+    path = pytester.makepyfile(
+        "from xpt import expect\n\ndef test_a():\n"
+        "    for n in [1.05, 1.15]:\n        expect(n, 1.0, atol=0.12)\n"
+    )
+    pytester.runpytest("--expect-stop")
+    assert pytester.run("xpt", "accept", "--all").ret == 0
+    assert "expect(n, 1.15, atol=0.12)" in path.read_text()
+    pytester.runpytest().assert_outcomes(passed=1)
 
 
 def test_expect_create_fills_every_missing_value_of_a_test_in_one_run(pytester: pytest.Pytester):

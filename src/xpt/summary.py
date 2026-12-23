@@ -50,7 +50,8 @@ def limits(verbosity: int) -> Limits:
 class Session:
     """A finished pytest session, as the report needs it. `created` and `accepted` are what
     `--expect-create` and `--expect-accept` wrote after the session, None without the flag.
-    `flaky` holds the volatile paths of the run's call sites, found against earlier runs."""
+    `flaky` holds the volatile paths of the run's call sites, found against earlier runs, and
+    `passed` the passes of calls that failed for another case."""
 
     failures: tuple[Failure, ...]
     counts: tuple[str, ...]
@@ -61,10 +62,12 @@ class Session:
     created: AcceptResult | None = None
     accepted: Accepted | None = None
     flaky: Mapping[SiteKey, tuple[Volatile, ...]] = field(default_factory=dict)
+    passed: tuple[Observation, ...] = ()
 
 
 def expect_groups(session: Session) -> dict[SiteKey, Group]:
-    groups = mark_flaky(mark(group(_observed(session)), session.rejected), session.flaky)
+    observed = [*_observed(session), *session.passed]
+    groups = mark_flaky(mark(group(observed), session.rejected), session.flaky)
     return {g.site.key: g for g in groups if not isinstance(g.site, Unlocatable)}
 
 
@@ -320,6 +323,8 @@ def _detail(w: Where, groups: dict[SiteKey, Group], lim: Limits) -> Lines:
                 lines += [f"  actual: {show(o.actual, lim.width)}", *note]
             else:
                 lines.append(f"  {cut(o.detail, lim.message)}")
+            if g and g.status == "conflict":
+                lines.append(f"  {cut(g.detail, lim.message)}")
             return lines + (flaky_lines(g.volatile, lim.changes) if g else [])
         case Compared():
             found = diff(detail.left, detail.right)

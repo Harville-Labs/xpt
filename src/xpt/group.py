@@ -132,7 +132,8 @@ def _located(id: str, seen: list[tuple[CallSite, Observation]]) -> Group:
         return made("conflict", _disagree("the expected value", "had", shown) + ONE_EXPECT_PER_CASE)
     if is_keyed:
         return _keyed(made, observations)
-    return made(observations[0].status, _notes(observations))
+    status = observations[0].status
+    return made("mismatch" if status == "passed" else status, _notes(observations))
 
 
 def _keyed(made: Callable[..., Group], observations: list[Observation]) -> Group:

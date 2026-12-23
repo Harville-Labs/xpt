@@ -204,9 +204,20 @@ class AgentReporter(TerminalReporter):  # ty: ignore[subclass-of-final-class]
             run=run,
             rejected=self._rejected() if run else frozenset(),
             flaky=self._flaky(run) if run else {},
+            passed=self._passed(run) if run else (),
             created=self.config.stash.get(CREATED, None),
             accepted=self.config.stash.get(ACCEPTED, None),
         )
+
+    def _passed(self, run: str) -> tuple[record.Observation, ...]:
+        root = record.recorder.root
+        if run not in record.run_ids(root):
+            return ()
+        try:
+            return tuple(o for o in record.load_run(root, run) if o.status == "passed")
+        except (record.RecordError, OSError) as error:
+            self.write_line(f"xpt: {error}")
+            return ()
 
     def _flaky(self, run: str) -> dict[SiteKey, tuple[flaky.Volatile, ...]]:
         try:

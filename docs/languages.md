@@ -71,10 +71,10 @@ Go reports only the line of a call, so put one `xpt.Expect` on a line.
 
 ## Rust
 
-The crate is not on crates.io yet. Install it from the repository:
+Install the crate:
 
 ```sh
-cargo add --dev xpt --git https://github.com/Harville-Labs/xpt
+cargo add --dev xpt
 ```
 
 ```rust

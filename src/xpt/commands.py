@@ -3,15 +3,29 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from xpt import affected, apiview, convert, decisions, env, flaky, init, render, trace, uncovered
+from xpt import (
+    affected,
+    apiview,
+    convert,
+    decisions,
+    env,
+    flaky,
+    init,
+    render,
+    runners,
+    trace,
+    uncovered,
+)
 from xpt.accept import AcceptResult, accept, lock
 from xpt.changed import ChangedCode, Diff, changed_code
 from xpt.changes import GitError, changes
 from xpt.group import Group, group, missing, pick
+from xpt.languages.table import for_path
 from xpt.record import DIRECTORY, latest_run, load_run, run_ids
 from xpt.site import CallSite, SiteKey, short_ids
 from xpt.value import Json
@@ -121,6 +135,8 @@ def accept_command(args: argparse.Namespace, root: Path) -> Output:
     if not groups:
         empty = render.accept_json(AcceptResult((), ()))
         return Output(0, [f"Nothing to accept in run {run.id}."], data | empty)
+    if args.verify and any(for_path(g.site.path) for g in groups):
+        raise UsageError("--verify reruns only pytest tests. Accept without it, then run xpt test.")
     changed = _changed(root, run, groups, args.since)
     result = accept(root, groups, dry_run=args.dry_run, force=args.force)
     written = all(o.status in ("accepted", "already_accepted") for o in result.outcomes)
@@ -134,6 +150,40 @@ def accept_command(args: argparse.Namespace, root: Path) -> Output:
     code = 0 if written and checked.passed is not False else 1
     return Output(
         code, lines + render.rerun_lines(checked), data | {"verify": render.rerun_json(checked)}
+    )
+
+
+def test_command(args: argparse.Namespace, root: Path) -> Output:
+    root = root.resolve()
+    if args.argv:
+        chosen = [runners.Suite("command", ".", tuple(args.argv))]
+    else:
+        under = [(root / p).resolve() for p in args.paths or ["."]]
+        if missing_paths := [str(p) for p in under if not p.is_dir()]:
+            raise UsageError(f"{', '.join(missing_paths)} is not a directory.")
+        chosen = [
+            s
+            for s in runners.suites(root)
+            if any((root / s.directory).is_relative_to(u) for u in under)
+        ]
+    if not chosen:
+        raise UsageError(
+            "found no project to test. xpt looks for pytest, Vitest, bun test, Go modules, and "
+            "Cargo packages. For any other runner, use xpt test -- COMMAND."
+        )
+    id, done = runners.run(
+        root, chosen, lambda s: print(f"Running {s.runner} in {s.directory}", file=sys.stderr)
+    )
+    run = _load(root, id)
+    failed = bool(run.groups) or not all(runners.passed(r) for r in done)
+    return Output(
+        1 if failed else 0,
+        runners.lines(id, done, run.groups),
+        {
+            "run": id,
+            "suites": [runners.to_json(r) for r in done],
+            "groups": [render.group_json(g) for g in run.groups],
+        },
     )
 
 

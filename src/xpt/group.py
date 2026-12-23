@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal, TypeVar
 
 from xpt.diff import norm
 from xpt.keyed import entry, with_entry
+from xpt.languages.table import for_path
 from xpt.options import PLAIN, Options
 from xpt.record import Observation
 from xpt.report import show
@@ -21,6 +22,8 @@ GroupStatus = Literal["missing", "mismatch", "unsupported", "returned", "unlocat
 ONE_EXPECT_PER_CASE = (
     " Give each case its own expect(), or pass key=case so one dict holds every case."
 )
+
+ONE_EXPECT = " Give each case its own expect(), or expect all of them as one value."
 
 RETURNED = " Fix the code under test, or expect() the value it returns instead."
 
@@ -123,16 +126,18 @@ def _located(id: str, seen: list[tuple[CallSite, Observation]]) -> Group:
         return made(
             "unsupported", " ".join(sorted({o.detail for o in observations if o.actual is None}))
         )
+    hint = ONE_EXPECT_PER_CASE if for_path(site.path) is None else ONE_EXPECT
     is_keyed = any(o.key is not None for o in observations)
     if len(actuals) > 1 and not is_keyed:
-        shown = [(show(v), t) for v, t in actuals]
-        return made("conflict", _disagree("the actual value", "got", shown) + ONE_EXPECT_PER_CASE)
+        shown = [(show(v, path=site.path), t) for v, t in actuals]
+        return made("conflict", _disagree("the actual value", "got", shown) + hint)
     if len(expected) > 1:
-        shown = [("no value" if v is None else show(v), t) for v, t in expected]
-        return made("conflict", _disagree("the expected value", "had", shown) + ONE_EXPECT_PER_CASE)
+        shown = [("no value" if v is None else show(v, path=site.path), t) for v, t in expected]
+        return made("conflict", _disagree("the expected value", "had", shown) + hint)
     if is_keyed:
         return _keyed(made, observations)
-    return made(observations[0].status, _notes(observations))
+    status = observations[0].status
+    return made("mismatch" if status == "passed" else status, _notes(observations))
 
 
 def _keyed(made: Callable[..., Group], observations: list[Observation]) -> Group:

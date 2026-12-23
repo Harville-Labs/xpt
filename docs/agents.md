@@ -28,6 +28,7 @@ This project uses xpt inline expect tests (https://harville-labs.github.io/xpt/)
 - Before you report a change done, run `xpt coverage -- pytest` to list the changed lines no test ran, grouped by function, with their source. Add tests for them, or say why they need none.
 - Don't hand-edit an expected value that xpt can write. Accept it, so the value is exactly what the code returned.
 - `xpt show <id> --full` prints whole values when the diff is cut.
+- In TypeScript, Go, and Rust tests, leave the expected argument out too, run `xpt test`, and accept with `xpt accept <id>`. Starting their own test runner records nothing.
 - Use `--json` on any xpt command when parsing its output.
 ```
 

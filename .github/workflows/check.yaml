@@ -31,6 +31,34 @@ jobs:
       - run: uv run ty check
       - run: uv run pytest
 
+  languages:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - run: bun install --frozen-lockfile && bun run check && bun run build
+        working-directory: js
+      - run: go vet ./... && go test ./...
+        working-directory: go
+      - run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+        working-directory: rust
+      - run: uv sync --locked
+      - run: uv run pytest tests/test_languages.py tests/test_runners.py -rs
+
   xdist:
     runs-on: ubuntu-latest
     steps:

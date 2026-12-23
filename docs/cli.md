@@ -1,7 +1,7 @@
 # CLI reference
 
 ```text
-xpt {failures,show,accept,reject,runs,flaky,affected,clean,init,convert,coverage,run,mcp,env,api,probe} [options]
+xpt {test,failures,show,accept,reject,runs,flaky,affected,clean,init,convert,coverage,run,mcp,env,api,probe} [options]
 ```
 
 `python -m xpt` runs the same command.
@@ -16,6 +16,14 @@ xpt {failures,show,accept,reject,runs,flaky,affected,clean,init,convert,coverage
 | `--since REF` | `show`, `accept`, `coverage`, `affected` | The git ref to diff the changed code against. Default the merge base with the default branch, or `HEAD`, and for `affected` the commit the map was built at. See [Changed code](#changed-code). |
 
 ## Commands
+
+### `xpt test [PATH ...]`
+
+Run the tests of every pytest, Vitest, Bun, Go, and Cargo project under the root, or only of those in the given directories, and report their failed calls as one run. See [TypeScript, Go, and Rust](languages.md).
+
+`xpt test -- COMMAND [ARG ...]` runs one command instead, for another runner or for extra arguments.
+
+A runner that fails for another reason has the last 200 lines of its output printed. It exits `1` when a runner fails or a call did.
 
 ### `xpt failures`
 
@@ -67,7 +75,7 @@ Write actual values into the test source.
 
 After each call site's line, accept prints the changed code its tests ran, as [`xpt show`](#changed-code) does, read before anything is written. A call site with no trace prints nothing extra.
 
-`--verify` runs `python -m pytest <node ids>` with the interpreter that runs xpt, from the project root. The node ids come from the run record, so tests that recorded nothing at those call sites are not run. When they pass, xpt prints `Verified: the 2 accepted tests pass.` When they fail, it prints pytest's output and exits `1`. When nothing was written, nothing is rerun. The rerun records a run like any other test run, so it becomes the latest run. `--verify` can't be combined with `--dry-run`.
+`--verify` runs `python -m pytest <node ids>` with the interpreter that runs xpt, from the project root. The node ids come from the run record, so tests that recorded nothing at those call sites are not run. When they pass, xpt prints `Verified: the 2 accepted tests pass.` When they fail, it prints pytest's output and exits `1`. When nothing was written, nothing is rerun. The rerun records a run like any other test run, so it becomes the latest run. `--verify` can't be combined with `--dry-run`, and it refuses call sites in other languages. Run `xpt test` for those.
 
 Accept refuses an actual value that looks like a failure rather than a result, and reports it `suspect` with the path and the rule that matched:
 
@@ -108,7 +116,7 @@ List the call sites whose actual value changed between stored runs while the sou
 1 flaky call site in 2 stored runs. Next: add the suggested options to the tests, then run them again.
 ```
 
-Two runs count when they recorded the call site with the same expected argument and the same project source. The pytest plugin stores a digest of every `.py` file under the root with each run, so a value that changed because the code changed is not called flaky. Any edit starts the comparison over.
+Two runs count when they recorded the call site with the same expected argument and the same project source. The pytest plugin and `xpt test` store a digest of every Python, TypeScript, JavaScript, Go, and Rust file under the root with each run, so a value that changed because the code changed is not called flaky. Any edit starts the comparison over.
 
 | Kind | The values at the path | Suggestion |
 |---|---|---|

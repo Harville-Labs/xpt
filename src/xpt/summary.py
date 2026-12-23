@@ -12,10 +12,10 @@ from xpt.flaky import Volatile
 from xpt.flaky import mark as mark_flaky
 from xpt.frames import keep
 from xpt.group import Group, group
+from xpt.outcome import Outcome
 from xpt.record import Observation
 from xpt.render import accept_json, change_json, flaky_lines, group_json, outcome_lines
 from xpt.report import MAX_CHANGES, MAX_CHARS, changes, cut, head, show
-from xpt.rewrite import Outcome
 from xpt.site import CallSite, SiteKey, Unlocatable
 from xpt.value import Json
 
@@ -50,7 +50,8 @@ def limits(verbosity: int) -> Limits:
 class Session:
     """A finished pytest session, as the report needs it. `created` and `accepted` are what
     `--expect-create` and `--expect-accept` wrote after the session, None without the flag.
-    `flaky` holds the volatile paths of the run's call sites, found against earlier runs."""
+    `flaky` holds the volatile paths of the run's call sites, found against earlier runs, and
+    `passed` the passes of calls that failed for another case."""
 
     failures: tuple[Failure, ...]
     counts: tuple[str, ...]
@@ -61,10 +62,12 @@ class Session:
     created: AcceptResult | None = None
     accepted: Accepted | None = None
     flaky: Mapping[SiteKey, tuple[Volatile, ...]] = field(default_factory=dict)
+    passed: tuple[Observation, ...] = ()
 
 
 def expect_groups(session: Session) -> dict[SiteKey, Group]:
-    groups = mark_flaky(mark(group(_observed(session)), session.rejected), session.flaky)
+    observed = [*_observed(session), *session.passed]
+    groups = mark_flaky(mark(group(observed), session.rejected), session.flaky)
     return {g.site.key: g for g in groups if not isinstance(g.site, Unlocatable)}
 
 
@@ -315,11 +318,13 @@ def _detail(w: Where, groups: dict[SiteKey, Group], lim: Limits) -> Lines:
                 return [*lines, f"  {cut(o.detail, lim.message)}"]
             note = [f"  {cut(o.detail, lim.message)}"] if o.detail else []
             if o.expected is not None and o.actual is not None:
-                lines += _changes(o.options.diff(o.expected, o.actual), lim) + note
+                lines += _changes(o.options.diff(o.expected, o.actual), lim, path=site.path) + note
             elif o.actual is not None:
-                lines += [f"  actual: {show(o.actual, lim.width)}", *note]
+                lines += [f"  actual: {show(o.actual, lim.width, site.path)}", *note]
             else:
                 lines.append(f"  {cut(o.detail, lim.message)}")
+            if g and g.status == "conflict":
+                lines.append(f"  {cut(g.detail, lim.message)}")
             return lines + (flaky_lines(g.volatile, lim.changes) if g else [])
         case Compared():
             found = diff(detail.left, detail.right)
@@ -330,8 +335,8 @@ def _detail(w: Where, groups: dict[SiteKey, Group], lim: Limits) -> Lines:
             return _text(detail.text, lim)
 
 
-def _changes(found: Diff, lim: Limits, labeled: bool = False) -> Lines:
-    return changes(found, limit=lim.changes, width=lim.width, labeled=labeled)
+def _changes(found: Diff, lim: Limits, labeled: bool = False, path: str = "") -> Lines:
+    return changes(found, limit=lim.changes, width=lim.width, labeled=labeled, path=path)
 
 
 def raised_lines(r: Raised, lim: Limits) -> Lines:

@@ -1,7 +1,7 @@
 [project]
 name = "xpt"
 version = "0.3.0"
-description = "Inline expect tests for Python, built for coding agents and the people reviewing their work."
+description = "Inline expect tests for Python, TypeScript, Go, and Rust, built for coding agents and the people reviewing their work."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

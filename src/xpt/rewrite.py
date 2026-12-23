@@ -4,35 +4,14 @@ import ast
 import codecs
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Literal
 
 from xpt import layout, native, pyfile
 from xpt.group import Group
+from xpt.outcome import Outcome, Rewrite, too_large, unless_accepted
 from xpt.pyfile import PyFile
 from xpt.site import Unlocatable, arg_sha, expected_arg, find_call, in_with, scopes_in
 from xpt.source import display_width, to_source
 from xpt.value import Dataclass, Dict, Ref, Seq, Set, Value
-
-OutcomeStatus = Literal["accepted", "already_accepted", "stale", "skipped", "suspect", "large"]
-
-MAX_ADDED_LINES = 200
-
-
-@dataclass(frozen=True, slots=True)
-class Outcome:
-    """What accept did with one group. `reason` says why it was not written."""
-
-    group: Group
-    status: OutcomeStatus
-    reason: str
-
-
-@dataclass(frozen=True, slots=True)
-class Rewrite:
-    """A file's new bytes, equal to the old ones when nothing was accepted."""
-
-    data: bytes
-    outcomes: tuple[Outcome, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +95,7 @@ def rewrite(path: str, data: bytes, groups: Sequence[Group], *, force: bool = Fa
             f"accepting would leave {path} unparsable ({error.msg}, line {error.lineno}). "
             "This is a bug in xpt. Please report it."
         )
-        return Rewrite(data, tuple(_unless_accepted(o, reason) for o in outcomes))
+        return Rewrite(data, tuple(unless_accepted(o, reason) for o in outcomes))
     return Rewrite(new, tuple(outcomes))
 
 
@@ -129,12 +108,6 @@ def _import_lines(needed: set[tuple[str, str]]) -> list[str]:
 
 def _start(edit: _Edit | None) -> int:
     return -1 if edit is None else edit.start
-
-
-def _unless_accepted(outcome: Outcome, reason: str) -> Outcome:
-    if outcome.status != "accepted":
-        return outcome
-    return Outcome(outcome.group, "skipped", reason)
 
 
 def _read(path: str, data: bytes) -> _File | str:
@@ -230,12 +203,8 @@ def _plan(file: _File, group: Group, force: bool) -> tuple[Outcome, _Edit | None
     if arg_sha(file.text, call) != site.arg_sha:
         return Outcome(group, "stale", f"{where} changed since the run. Run the tests again."), None
     added = edit.text.count(b"\n") - file.data[edit.start : edit.end].count(b"\n")
-    if added > MAX_ADDED_LINES and not force:
-        reason = (
-            f'it would add {added} lines to {file.path}. Pass expect.file("NAME.json") as the '
-            "expected value to keep it in its own file, or accept it with --force."
-        )
-        return Outcome(group, "large", reason), None
+    if not force and (refused := too_large(group, file.path, added)):
+        return refused, None
     return Outcome(group, "accepted", ""), edit
 
 

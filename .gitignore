@@ -6,3 +6,5 @@ observations.jsonl
 dist/
 site/
 .cache/
+node_modules/
+target/

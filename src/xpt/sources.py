@@ -1,5 +1,5 @@
-"""Which files are the project's own Python source, and a digest of them, so two runs can tell
-whether the code changed."""
+"""Which files are the project's own source, and a digest of them, so two runs can tell whether
+the code changed."""
 
 from __future__ import annotations
 
@@ -8,11 +8,13 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
+from xpt.languages.table import for_path
+
 SKIPPED_DIRS = frozenset({"__pycache__", "node_modules", "site-packages"})
 
 
 def digest(root: Path) -> str:
-    """The sha256 of every `.py` file's path and contents under `root`.
+    """The sha256 of every source file's path and contents under `root`, in any language.
 
     Hidden directories, `__pycache__`, `node_modules`, `site-packages`, and virtual
     environments are skipped. A file that cannot be read counts by its path alone.
@@ -31,7 +33,7 @@ def _files(root: Path) -> Iterator[tuple[str, Path]]:
     for directory, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if searched(Path(directory, d))]
         for name in files:
-            if name.endswith(".py"):
+            if name.endswith(".py") or for_path(name) is not None:
                 path = Path(directory, name)
                 yield path.relative_to(root).as_posix(), path
 

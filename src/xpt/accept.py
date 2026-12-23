@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import dataclasses
 import os
+import subprocess
 from collections import defaultdict
 from collections.abc import Generator, Iterable, Sequence
 from contextlib import contextmanager
@@ -11,8 +13,11 @@ from xpt import stored
 from xpt.atomic import replace
 from xpt.flaky import accept_reason
 from xpt.group import Group
+from xpt.languages import edit
+from xpt.languages.table import Language, for_path
+from xpt.outcome import Outcome, Rewrite
 from xpt.record import state_directory
-from xpt.rewrite import Outcome, rewrite
+from xpt.rewrite import rewrite
 from xpt.site import CallSite, Unlocatable
 from xpt.suspect import suspect
 
@@ -137,7 +142,12 @@ def _accept_file(
         data = file.read_bytes()
     except OSError as error:
         return skipped(f"{path} could not be read: {error.strerror}.")
-    planned = rewrite(path, data, groups, force=force)
+    language = for_path(path)
+    if language is None:
+        planned = rewrite(path, data, groups, force=force)
+    else:
+        planned = edit.rewrite(path, data, groups, language, force=force)
+        planned = _formatted(planned, data, language)
     if planned.data == data:
         return _FileResult(planned.outcomes, False)
     if dry_run:
@@ -147,6 +157,21 @@ def _accept_file(
     except OSError as error:
         return skipped(f"{path} could not be written: {error.strerror}. It was left unchanged.")
     return _FileResult(planned.outcomes, True)
+
+
+def _formatted(planned: Rewrite, before: bytes, language: Language) -> Rewrite:
+    """The planned file as the language's formatter leaves it, when it was formatted before."""
+    if planned.data == before or not language.formatter or _format(before, language) != before:
+        return planned
+    return dataclasses.replace(planned, data=_format(planned.data, language) or planned.data)
+
+
+def _format(data: bytes, language: Language) -> bytes | None:
+    try:
+        done = subprocess.run(language.formatter, input=data, capture_output=True, check=False)
+    except OSError:
+        return None
+    return done.stdout if done.returncode == 0 else None
 
 
 @contextmanager

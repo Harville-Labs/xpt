@@ -23,7 +23,7 @@ Pass `expected` as the second positional argument or as `expected=`. When accept
 
 In a pytest test function, the test runs on after a failing `expect` and fails when it ends. The report lists every failing call, and one `xpt accept` writes them all. If the test then raises, that error is listed after them.
 
-A call that runs many times, as in a loop, is one call site. If its values differ, xpt reports a conflict and lists each value. Give each case its own `expect`, or pass [`key=`](#parametrized-tests) so one dict holds every case.
+A call that runs many times, as in a loop, is one call site. If its values differ, or it passes for one value and fails for another, xpt reports a conflict and lists each value. Give each case its own `expect`, or pass [`key=`](#parametrized-tests) so one dict holds every case.
 
 These tests still stop at the first failure:
 

@@ -34,3 +34,12 @@ def render(node: Node, indent: str, unit: str, column: int) -> str:
         start = display_width(inner.replace("\t", "    ") + label)
         lines.append(f"{inner}{label}{render(child, inner, unit, start)},")
     return "\n".join([*lines, indent + node.tail])
+
+
+def visible(literal: str, astral: str) -> str:
+    """A string literal with escapes for what a reader or a parser would miss, such as a byte
+    order mark, a direction override, or half of a surrogate pair."""
+    return "".join(
+        c if c.isprintable() else f"\\u{ord(c):04x}" if ord(c) <= 0xFFFF else astral.format(ord(c))
+        for c in literal
+    )

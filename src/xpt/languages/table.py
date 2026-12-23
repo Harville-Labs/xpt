@@ -9,7 +9,7 @@ from typing import Literal
 
 from xpt.languages import golang, rust, typescript
 from xpt.languages.layout import render
-from xpt.languages.syntax import GO, RUST, TYPESCRIPT, Syntax
+from xpt.languages.syntax import GO, RUST, TSX, TYPESCRIPT, Syntax
 from xpt.source import one_line
 from xpt.value import Value
 
@@ -51,17 +51,24 @@ def _write_rust(value: Value, text: str, indent: str, unit: str, column: int) ->
     return rust.literal(value, indent)
 
 
-LANGUAGES = (
+_TYPESCRIPT = tuple(
     Language(
         "TypeScript",
-        frozenset({".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}),
-        TYPESCRIPT,
+        frozenset(extensions),
+        syntax,
         1,
         "utf-16",
         _write_typescript,
         lambda value: typescript.node(value).flat(),
         "expect.file",
-    ),
+    )
+    for extensions, syntax in (
+        ((".ts", ".mts", ".cts"), TYPESCRIPT),
+        ((".tsx", ".js", ".jsx", ".mjs", ".cjs"), TSX),
+    )
+)
+LANGUAGES = (
+    *_TYPESCRIPT,
     Language(
         "Go",
         frozenset({".go"}),

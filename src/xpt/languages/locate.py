@@ -18,6 +18,10 @@ from xpt.site import CallSite, Unlocatable, relative_path
 NO_SCOPE = "<file>"
 
 
+def scope_name(call: Call) -> str:
+    return " > ".join(call.scope) or NO_SCOPE
+
+
 def call_sha(text: str, call: Call) -> str:
     """The digest of the whole call, so a call that moved into another's place never matches."""
     return hashlib.sha256(text[call.start : call.end].encode("utf-8")).hexdigest()
@@ -50,8 +54,7 @@ def locate(
             "Put one on the line, called by its own name."
         )
     [call] = found
-    scope = " > ".join(call.scope) or NO_SCOPE
-    return CallSite(path, scope, call.callee, call.ordinal, call_sha(text, call), line)
+    return CallSite(path, scope_name(call), call.callee, call.ordinal, call_sha(text, call), line)
 
 
 def _at(text: str, language: Language, line: int, column: int | None) -> list[Call]:

@@ -124,6 +124,8 @@ def _accept_stored(root: Path, path: str, group: Group, dry_run: bool) -> tuple[
             replace(file, new)
     except OSError as error:
         return Outcome(group, "skipped", f"{path} could not be written: {error.strerror}."), False
+    except UnicodeEncodeError as error:
+        return Outcome(group, "skipped", f"{path} cannot hold the text: {error.reason}."), False
     return Outcome(group, "accepted", ""), True
 
 

@@ -17,7 +17,9 @@ _REGEX = re.compile(r"/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*
 _BEFORE_REGEX = frozenset({"return", "typeof", "case", "in", "of", "delete", "void", "throw"})
 _METHOD = re.compile(r"\s*\(")
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
-_TYPE_TEXT = re.compile(r"[\w\s,.\[\]|&?:\"'{}$*-]")
+_TYPE_TEXT = re.compile(r"[\w\s,.\[\]|&?:;\"'{}$*=+-]")
+_OPERAND = re.compile(r"[\w$\"'`!~-]")
+_JSX_TAG = re.compile(r"<(?:[A-Za-z_$][\w$.:-]*(?=[\s/><])|(?=>))")
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +73,8 @@ def _token(text: str, at: int, syntax: Syntax, last: Token | None) -> tuple[str,
             return "string", char.end()
     if syntax.regex_literals and _regex_may_start(last) and (found := _REGEX.match(text, at)):
         return "string", found.end()
+    if syntax.jsx and _regex_may_start(last) and (end := _jsx(text, at, syntax)):
+        return "string", end
     if text[at] == "`" and syntax.templates:
         return "string", _template(text, at, syntax)
     if text[at] in syntax.quotes and (end := _string(text, at, syntax)):
@@ -86,7 +90,7 @@ def _regex_may_start(last: Token | None) -> bool:
         return True
     if last.kind == "ident":
         return last.text in _BEFORE_REGEX
-    return last.kind == "punct" and last.text not in (")", "]", "}")
+    return last.kind == "punct" and last.text not in (")", "]", "}", "<")
 
 
 def _block_comment(text: str, at: int, nested: bool) -> int:
@@ -135,6 +139,55 @@ def _template(text: str, at: int, syntax: Syntax) -> int:
     return len(text)
 
 
+def _jsx(text: str, at: int, syntax: Syntax) -> int | None:
+    """The end of the JSX element at `at`, or None when there is none. Its text holds quotes
+    and slashes that mean nothing, so an element is one token."""
+    if not _JSX_TAG.match(text, at):
+        return None
+    depth, i = 0, at
+    while i < len(text):
+        if text[i] == "{":
+            i = _closing_brace(text, i + 1, syntax)
+        elif text.startswith("</", i):
+            depth, i = depth - 1, text.find(">", i) + 1
+            if depth == 0 or i == 0:
+                return i or None
+        elif found := _JSX_TAG.match(text, i):
+            opened = _jsx_attributes(text, found.end(), syntax)
+            if opened is None:
+                return None
+            i, closed = opened
+            depth += not closed
+            if depth == 0:
+                return i
+        else:
+            i += 1
+    return None
+
+
+def _jsx_attributes(text: str, at: int, syntax: Syntax) -> tuple[int, bool] | None:
+    """The end of the opening tag whose attributes start at `at`, and whether it closes itself."""
+    i = at
+    while i < len(text):
+        if text[i] == "{":
+            i = _closing_brace(text, i + 1, syntax)
+        elif text[i] in "\"'":
+            i = text.find(text[i], i + 1) + 1
+            if i == 0:
+                return None
+        elif text[i] == "<" and (end := _type_arguments(text, i)):
+            i = end
+        elif text.startswith("/>", i):
+            return i + 2, True
+        elif text[i] == ">":
+            return i + 1, False
+        elif text[i] in ",()":
+            return None
+        else:
+            i += 1
+    return None
+
+
 def _closing_brace(text: str, at: int, syntax: Syntax) -> int:
     depth = 1
     for token in tokens(text[at:], syntax):
@@ -153,6 +206,7 @@ class _Open:
     bracket: str
     start: int
     callee: _Callee | None = None
+    indexed: _Callee | None = None
     scope: str | None = None
     receiver: bool = False
     commas: list[int] = field(default_factory=list)
@@ -244,6 +298,8 @@ class _Reader:
             opened.scope = self.titled(opened.callee, token)
         if token.text == "{" and self.declared and self.declared[1] == len(self.stack):
             opened.scope, self.declared = self.declared[0], None
+        if token.text == "[" and self.syntax.bracket_generics and not self.joined:
+            opened.indexed = name
         self.stack.append(opened)
         self.name = self.closed = None
         self.joined = False
@@ -265,6 +321,7 @@ class _Reader:
         else:
             return
         self.receiver = opened.receiver
+        self.name = opened.indexed
         if (callee := opened.callee) is None:
             return
         scope = tuple(o.scope for o in self.stack if o.scope is not None)
@@ -280,16 +337,33 @@ class _Reader:
         turbofish = token.text == "::"
         if not turbofish and (not self.syntax.generics or self.text[at - 1].isspace()):
             return None
-        depth = 0
-        for i in range(at, len(self.text)):
-            char = self.text[i]
-            if char in "<>":
-                depth += 1 if char == "<" else -1
-                if depth == 0:
-                    return i + 1 if self.text[i + 1 : i + 2] in ("(", ")", ",", ".", "") else None
-            elif not _TYPE_TEXT.match(char):
+        return _type_arguments(self.text, at)
+
+
+def _type_arguments(text: str, at: int) -> int | None:
+    angles = parens = 0
+    i = at
+    while i < len(text):
+        if text.startswith(("=>", "->"), i):
+            i += 2
+            continue
+        if text.startswith(("&&", "||"), i):
+            return None
+        char = text[i]
+        if char == "(":
+            parens += 1
+        elif char == ")":
+            parens -= 1
+            if parens < 0:
                 return None
-        return None
+        elif char in "<>":
+            angles += 1 if char == "<" else -1
+            if angles == 0:
+                return None if _OPERAND.match(text, i + 1) else i + 1
+        elif not _TYPE_TEXT.match(char):
+            return None
+        i += 1
+    return None
 
 
 def _arguments(opened: _Open, closing: Token) -> tuple[tuple[int, int], ...]:

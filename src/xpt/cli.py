@@ -213,7 +213,7 @@ def _run(argv: Sequence[str], verbose: int) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(encoding="utf-8")
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["probe"]:
         return probe.main(argv[1:])

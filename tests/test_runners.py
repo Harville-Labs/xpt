@@ -38,10 +38,12 @@ type order struct {
 	Meta  map[string]any
 }
 
+type level int
+
 type line struct{ SKU string }
 
 func TestOrder(t *testing.T) {
-	xpt.Expect(t, order{7, []*line{{"a"}}, map[string]any{"n": int64(3), "zero": 0}})
+	xpt.Expect(t, order{7, []*line{{"a"}}, map[string]any{"n": int64(3), "zero": level(2)}})
 	xpt.Expect(t, 3, 4)
 	xpt.ExpectFile(t, map[int]string{10: "a", 9: "b"}, "testdata/map.json")
 	t.Run("sub", func(t *testing.T) {
@@ -50,10 +52,10 @@ func TestOrder(t *testing.T) {
 }
 """
 GO_ACCEPTED = """func TestOrder(t *testing.T) {
-	xpt.Expect(t, order{7, []*line{{"a"}}, map[string]any{"n": int64(3), "zero": 0}}, order{
+	xpt.Expect(t, order{7, []*line{{"a"}}, map[string]any{"n": int64(3), "zero": level(2)}}, order{
 		ID:    7,
 		Items: []*line{&line{SKU: "a"}},
-		Meta:  map[string]any{"n": int64(3), "zero": 0},
+		Meta:  map[string]any{"n": int64(3), "zero": xpt.As[level](2)},
 	})
 	xpt.Expect(t, 3, 3)
 	xpt.ExpectFile(t, map[int]string{10: "a", 9: "b"}, "testdata/map.json")
@@ -73,7 +75,7 @@ struct Point {
 fn debug() {
     xpt::expect!(Point { x: 1, name: "a\\"#" });
     xpt::expect!(1 + 1, "3");
-    xpt::expect!("line\\n  two\\n", "");
+\txpt::expect!("line\\n  two\\n", "");
     xpt::expect_file!("big\\ntext\\n", "big.txt");
 }
 """
@@ -84,16 +86,16 @@ RUST_ACCEPTED = """    xpt::expect!(Point { x: 1, name: "a\\"#" }, r##"
         }
     "##);
     xpt::expect!(1 + 1, "2");
-    xpt::expect!("line\\n  two\\n", r#"
-        line
-          two
+\txpt::expect!("line\\n  two\\n", r#"
+\t    line
+\t      two
 
-    "#);
+\t"#);
 """
 JAVASCRIPT = """import { describe, test } from "RUNNER";
 import { expect } from "@harville-labs/xpt";
 
-describe("cart", () => {
+describe("cart > sum", () => {
   test("totals", () => {
     const smile = "😀"; expect(smile + 1, "x");
     expect({ total: 12.5, when: new Date(0), none: undefined, zero: -0 });
@@ -254,7 +256,7 @@ def test_suites_finds_each_project_once(tmp_path: Path):
             "tests/fixtures/go.mod": "module fixture\n",
         },
     )
-    assert [(s.runner, s.directory) for s in suites(tmp_path)] == [
+    assert [(s.runner, s.directory) for s in suites(tmp_path, [tmp_path])] == [
         ("pytest", "."),
         ("pytest", "libs/b"),
         ("bun", "cli"),
@@ -262,6 +264,51 @@ def test_suites_finds_each_project_once(tmp_path: Path):
         ("go", "svc"),
         ("vitest", "web"),
     ]
+
+
+def test_suites_keeps_a_nested_project_that_the_one_above_does_not_test(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            "pyproject.toml": "[tool.pytest.ini_options]\ntestpaths = ['tests']\n",
+            "tests/one/pytest.ini": "[pytest]\n",
+            "libs/a/pyproject.toml": "[tool.pytest.ini_options]\n",
+            "Cargo.toml": "[workspace]\nmembers = ['one']\nexclude = ['fuzz']\n",
+            "one/Cargo.toml": "[package]\nname = 'one'\n",
+            "fuzz/Cargo.toml": "[package]\nname = 'fuzz'\n",
+        },
+    )
+    found = [(s.runner, s.directory) for s in suites(tmp_path, [tmp_path])]
+    assert found == [("pytest", "."), ("pytest", "libs/a"), ("cargo", "."), ("cargo", "fuzz")]
+
+
+@pytest.mark.parametrize(
+    ("files", "paths", "message"),
+    [
+        ({"a/go.mod": "", "b/x": ""}, ["a", "b"], "found no project to test in"),
+        ({"package.json": '{"scripts": {},}'}, [], "package.json is not valid JSON"),
+        ({"Cargo.toml": "[", "a/Cargo.toml": ""}, [], "Cargo.toml is not valid TOML"),
+    ],
+)
+def test_a_project_that_cannot_be_found_or_read_is_an_error(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    files: dict[str, str],
+    paths: list[str],
+    message: str,
+):
+    write(tmp_path, files)
+    ran = xpt(capsys, "test", "--root", str(tmp_path), *paths)
+    assert (ran.code, message in ran.err) == (2, True)
+
+
+@needs["go"]
+def test_go_does_not_cache_a_recorded_failure_as_a_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    go_module(tmp_path / "part")
+    codes = [xpt(capsys, "test", "--root", str(tmp_path)).code for _ in range(4)]
+    assert codes == [1, 1, 1, 1]
 
 
 def test_a_child_of_a_test_run_does_not_join_its_run(

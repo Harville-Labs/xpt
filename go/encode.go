@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"go/token"
 	"math"
 	"reflect"
 	"sort"
@@ -239,6 +240,8 @@ func (e encoder) typeName(t reflect.Type, path string) (string, error) {
 			return "", unsupportedError{path, "is a generic " + t.String()}
 		case t.PkgPath() == "" || t.PkgPath() == e.pkg:
 			return t.Name(), nil
+		case !token.IsExported(t.Name()):
+			return "", unsupportedError{path, "is a " + t.String() + ", which another package keeps private"}
 		}
 		name, _, _ := strings.Cut(t.String(), ".")
 		return "<" + t.PkgPath() + " " + name + ">." + t.Name(), nil

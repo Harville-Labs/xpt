@@ -10,8 +10,10 @@ import (
 	"sync"
 )
 
-// runDirectory is the run `xpt test` created, "" when the tests run without it.
-var runDirectory = os.Getenv("XPT_RUN_DIR")
+// runDirectory is the run `xpt test` created, "" when the tests run without it. It is read
+// during each test because Go ignores what a package reads as it loads when it decides
+// whether a cached result still holds.
+func runDirectory() string { return os.Getenv("XPT_RUN_DIR") }
 
 var writing sync.Mutex
 
@@ -68,7 +70,7 @@ func stateOf(at position) *siteState {
 
 // pass notes a call whose value was as expected.
 func pass(test string, at position, expected json.RawMessage) error {
-	if runDirectory == "" {
+	if runDirectory() == "" {
 		return nil
 	}
 	writing.Lock()
@@ -84,7 +86,7 @@ func pass(test string, at position, expected json.RawMessage) error {
 
 // record adds a failed call to the run, and reports whether there is one.
 func record(test string, at position, seen observation) (bool, error) {
-	if runDirectory == "" {
+	if runDirectory() == "" {
 		return false, nil
 	}
 	writing.Lock()
@@ -117,7 +119,7 @@ func write(test string, at position, seen observation) error {
 	}
 	line, err := json.Marshal(recordedLine{
 		SchemaVersion: 1,
-		Run:           filepath.Base(runDirectory),
+		Run:           filepath.Base(runDirectory()),
 		Test:          at.pkg + "." + test,
 		Site:          site,
 		Status:        seen.Status,
@@ -128,7 +130,7 @@ func write(test string, at position, seen observation) error {
 	if err != nil {
 		return err
 	}
-	name := filepath.Join(runDirectory, fmt.Sprintf("go-%d.jsonl", os.Getpid()))
+	name := filepath.Join(runDirectory(), fmt.Sprintf("go-%d.jsonl", os.Getpid()))
 	out, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
@@ -148,7 +150,7 @@ func saveCopy(path string) (string, error) {
 	}
 	sum := sha256.Sum256(data)
 	name := hex.EncodeToString(sum[:])
-	copied := filepath.Join(runDirectory, "sources", name)
+	copied := filepath.Join(runDirectory(), "sources", name)
 	if _, err := os.Stat(copied); err == nil {
 		return name, nil
 	}

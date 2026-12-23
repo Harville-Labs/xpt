@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Callable, Mapping
 
-from xpt.languages.layout import Node
+from xpt.languages.layout import Node, visible
 from xpt.languages.unwritable import Unwritable
 from xpt.value import Bool, Bytes, Dataclass, Dict, Float, Int, Null, Seq, Str, Value
 
@@ -16,7 +16,8 @@ _QUALIFIER = re.compile(r"<([^\s<>]+) (\w+)>\.")
 _TYPE = re.compile(r"&?(?:[\w.*]|\[\d*\]|map\[|\]|interface\{\})+")
 _IMPORT = re.compile(r'(?:([\w.]+)[ \t]+)?"([^"\n]+)"')
 _IMPORTS = re.compile(r"^import\s*(?:\(([^)]*)\)|([^\n(]+))", re.MULTILINE)
-_NUMBER = re.compile(r"\w+")
+_FIELD = re.compile(r"\w+")
+_BASIC = re.compile(r"bool|string|\[\]byte|uintptr|u?int(?:8|16|32|64)?|float(?:32|64)")
 
 Qualify = Callable[[str, str], str]
 
@@ -75,15 +76,25 @@ def _typed(tag: str, fields: tuple[tuple[str, Value], ...], qualify: Qualify) ->
             pairs = tuple((f"{node(k, qualify).flat()}: ", node(v, qualify)) for k, v in items)
             return Node(f"{name}{{", pairs, "}")
         case (("", Bytes(data)),):
-            return Node(f"{name.replace('[]uint8', '[]byte')}({_bytes(data)})")
-        case (("", Str(text)),) if name.endswith("Time") and "." in name:
+            return _converted(name, Node(f"[]byte({_bytes(data)})"), "[]uint8", qualify)
+        case (("", Str(text)),) if tag == "<time time>.Time":
             return Node(_time(text, name.removesuffix("Time")))
         case (("", inner),):
-            return Node(f"{name}({node(inner, qualify).flat()})")
+            return _converted(name, node(inner, qualify), "", qualify)
     set_fields = tuple((f"{f}: ", node(v, qualify)) for f, v in fields if not _zero(v))
-    if not all(_NUMBER.fullmatch(f) for f, _ in fields):
+    if not all(_FIELD.fullmatch(f) for f, _ in fields):
         raise Unwritable(f"{name} has a field xpt cannot write")
     return Node(f"{name}{{", set_fields, "}")
+
+
+def _converted(name: str, value: Node, own: str, qualify: Qualify) -> Node:
+    """`value` as the type `name`, or as it is when that is its `own` type. A record names the
+    type, and `os.Remove("x")` would run, so only a built-in name is written as a call."""
+    if name == own:
+        return value
+    if _BASIC.fullmatch(name):
+        return Node(f"{name}({value.flat()})")
+    return Node(f"{qualify(PACKAGE, 'xpt')}As[{name}]({value.flat()})")
 
 
 def _zero(value: Value) -> bool:
@@ -116,4 +127,4 @@ def _byte(b: int) -> str:
 def quote(text: str) -> str:
     if "\n" in text and "`" not in text and all(c in "\n\t" or c.isprintable() for c in text):
         return f"`{text}`"
-    return json.dumps(text, ensure_ascii=False)
+    return visible(json.dumps(text, ensure_ascii=False), "\\U{:08x}")

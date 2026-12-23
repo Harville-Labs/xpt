@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,7 +15,9 @@ class Syntax:
     regex_literals: bool = False
     rust_literals: bool = False
     nested_comments: bool = False
+    jsx: bool = False
     generics: bool = False
+    bracket_generics: bool = False
     macros: bool = False
     declares: frozenset[str] = frozenset()
     titled: frozenset[str] = frozenset()
@@ -28,12 +30,14 @@ TYPESCRIPT = Syntax(
     declares=frozenset({"function"}),
     titled=frozenset({"describe", "suite", "test", "it"}),
 )
-GO = Syntax(quotes="\"'`", raw_quotes="`", declares=frozenset({"func"}))
+TSX = replace(TYPESCRIPT, jsx=True)
+GO = Syntax(quotes="\"'`", raw_quotes="`", bracket_generics=True, declares=frozenset({"func"}))
 RUST = Syntax(
     quotes='"',
     multiline_strings=True,
     rust_literals=True,
     nested_comments=True,
+    generics=True,
     macros=True,
     declares=frozenset({"fn", "mod"}),
 )

@@ -59,8 +59,18 @@ function tag(name: string, value: Json, more: Record<string, Json> = {}): Json {
 
 function object(value: object, path: string, active: Set<object>): Json {
   const inside = (item: unknown, step: string) => walk(item, path + step, active);
-  if (Array.isArray(value)) return Array.from(value, (item, i) => inside(item, `[${i}]`));
   const kind = Object.prototype.toString.call(value).slice(8, -1);
+  const prototype = Object.getPrototypeOf(value);
+  const type: unknown = prototype?.constructor?.name;
+  if (kind !== "Object" && kind !== "Error" && kind !== type) {
+    throw new UnsupportedValue(path, `is a ${type || kind}`);
+  }
+  if (Array.isArray(value)) {
+    return Array.from(value, (item, i) => {
+      if (!(i in value)) throw new UnsupportedValue(path, `has a hole at [${i}]`);
+      return inside(item, `[${i}]`);
+    });
+  }
   if (value instanceof Date || kind === "Date") return date(value as Date, path);
   if (value instanceof RegExp || kind === "RegExp") {
     const { source, flags } = value as RegExp;
@@ -94,9 +104,12 @@ function date(value: Date, path: string): Json {
 }
 
 function error(value: Error, path: string): Json {
-  if (!ERRORS.has(value.name)) {
-    throw new UnsupportedValue(path, `is a ${value.name}, which may not be rebuilt by its message`);
+  const type = Object.getPrototypeOf(value)?.constructor?.name;
+  if (!ERRORS.has(value.name) || type !== value.name) {
+    throw new UnsupportedValue(path, `is a ${type}, which its message alone may not rebuild`);
   }
+  const extra = value.cause === undefined ? Object.keys(value)[0] : "cause";
+  if (extra !== undefined) throw new UnsupportedValue(path, `is an error with a ${extra}`);
   return tag(value.name, value.message);
 }
 

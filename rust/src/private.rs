@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::record::{Outcome, Site, record};
 
-const INDENT: usize = 4;
+const INDENT: &str = "    ";
 const REVIEW: &str = "Run `xpt test` to review it and accept it.";
 
 pub struct Shown<'a, T: ?Sized>(pub &'a T);
@@ -117,10 +117,12 @@ fn unindented(text: &str) -> String {
     if !closing.trim().is_empty() {
         return text.to_owned();
     }
-    let depth = closing.len() + INDENT;
-    let strip = |line: &str| {
-        let spaces = line.len() - line.trim_start_matches(' ').len();
-        line[spaces.min(depth)..].to_owned()
+    let strip = |line: &str| match line.strip_prefix(closing) {
+        Some(rest) => rest
+            .strip_prefix(INDENT)
+            .unwrap_or(rest.trim_start_matches(' '))
+            .to_owned(),
+        None => line.trim_start().to_owned(),
     };
     lines.split('\n').map(strip).collect::<Vec<_>>().join("\n")
 }
@@ -136,6 +138,7 @@ mod tests {
             "a {\n    b\n\n}"
         );
         assert_eq!(unindented("\n    \n    a\n"), "\na");
+        assert_eq!(unindented("\n\t\t    a\n\t\t    \tb\n\t\t"), "a\n\tb");
     }
 
     #[test]

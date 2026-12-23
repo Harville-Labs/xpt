@@ -43,6 +43,14 @@ test("values with no literal are refused by path", () => {
   loop.push(loop);
   expect(() => encode({ a: [new Cart()] })).toThrow('value["a"][0] is a Cart');
   expect(() => encode([() => 1])).toThrow("value[0] is a function");
+  class Sub extends Map {}
+  class NotFound extends Error {}
+  expect(() => encode(new Sub())).toThrow("value is a Sub");
+  expect(() => encode(new NotFound("x"))).toThrow("value is a NotFound");
+  expect(() => encode(new Error("x", { cause: 1 }))).toThrow("value is an error with a cause");
+  expect(() => encode(Buffer.from("x"))).toThrow("value is a Buffer");
+  // biome-ignore lint/suspicious/noSparseArray: a hole is the case under test
+  expect(() => encode([, 1])).toThrow("value has a hole at [0]");
   expect(() => encode(loop)).toThrow("value[0] contains itself");
   expect(() => encode(new Date(Number.NaN))).toThrow("value is an invalid Date");
   expect(() => encode({ [Symbol("s")]: 1 })).toThrow("value has the key Symbol(s)");

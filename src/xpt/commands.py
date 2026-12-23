@@ -161,16 +161,10 @@ def test_command(args: argparse.Namespace, root: Path) -> Output:
         under = [(root / p).resolve() for p in args.paths or ["."]]
         if missing_paths := [str(p) for p in under if not p.is_dir()]:
             raise UsageError(f"{', '.join(missing_paths)} is not a directory.")
-        chosen = [
-            s
-            for s in runners.suites(root)
-            if any((root / s.directory).is_relative_to(u) for u in under)
-        ]
-    if not chosen:
-        raise UsageError(
-            "found no project to test. xpt looks for pytest, Vitest, bun test, Go modules, and "
-            "Cargo packages. For any other runner, use xpt test -- COMMAND."
-        )
+        try:
+            chosen = runners.suites(root, under)
+        except runners.ProjectError as error:
+            raise UsageError(str(error)) from None
     id, done = runners.run(
         root, chosen, lambda s: print(f"Running {s.runner} in {s.directory}", file=sys.stderr)
     )

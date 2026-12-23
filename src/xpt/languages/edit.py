@@ -8,11 +8,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from xpt.group import Group
-from xpt.languages.locate import NO_SCOPE, call_sha
+from xpt.languages.locate import call_sha, scope_name
 from xpt.languages.scan import Call, calls
 from xpt.languages.table import Language
 from xpt.languages.unwritable import Unwritable
-from xpt.outcome import Outcome, Rewrite, too_large, unless_accepted
+from xpt.outcome import Outcome, Rewrite, too_large
 from xpt.site import CallSite
 from xpt.source import display_width
 
@@ -41,19 +41,30 @@ def rewrite(
     edits: list[_Edit] = []
     for g in groups:
         outcome, edit = _plan(path, text, found, g, language, force)
-        if edit is not None and any(e.start < edit.end and edit.start < e.end for e in edits):
-            reason = f"{path}: this call overlaps another accepted call. Accept them one at a time."
+        if edit is not None and (reason := _unsafe(path, text, edit, edits, language)):
             outcome, edit = Outcome(g, "skipped", reason), None
         outcomes.append(outcome)
         if edit is not None:
             edits.append(edit)
-    new = text
-    for edit in sorted(edits, key=lambda e: e.start, reverse=True):
-        new = new[: edit.start] + edit.text + new[edit.end :]
-    if edits and not _landed(new, edits, language):
-        reason = f"accepting would change more of {path} than its calls. Please report this bug."
-        return Rewrite(data, tuple(unless_accepted(o, reason) for o in outcomes))
+    new = _applied(text, edits)
     return Rewrite(bom + new.replace("\n", newline).encode("utf-8"), tuple(outcomes))
+
+
+def _unsafe(
+    path: str, text: str, edit: _Edit, others: list[_Edit], language: Language
+) -> str | None:
+    """Why `edit` cannot join the others, or None when it changes only its own call."""
+    if any(e.start < edit.end and edit.start < e.end for e in others):
+        return f"{path}: this call overlaps another accepted call. Accept them one at a time."
+    if not _landed(_applied(text, [*others, edit]), [*others, edit], language):
+        return f"accepting would change more of {path} than this call. Please report this bug."
+    return None
+
+
+def _applied(text: str, edits: list[_Edit]) -> str:
+    for edit in sorted(edits, key=lambda e: e.start, reverse=True):
+        text = text[: edit.start] + edit.text + text[edit.end :]
+    return text
 
 
 def _plan(
@@ -62,12 +73,13 @@ def _plan(
     site = group.site
     if not group.acceptable or not isinstance(site, CallSite):
         return Outcome(group, "skipped", group.detail), None
-    scope = () if site.qualname == NO_SCOPE else tuple(site.qualname.split(" > "))
     call = next(
         (
             c
             for c in found
-            if c.callee == site.callee and c.scope == scope and c.ordinal == site.ordinal
+            if c.callee == site.callee
+            and scope_name(c) == site.qualname
+            and c.ordinal == site.ordinal
         ),
         None,
     )
@@ -81,6 +93,9 @@ def _plan(
     given = len(call.args)
     if given not in (language.expected, language.expected + 1):
         reason = f"{where} has {given} arguments, so xpt cannot tell where the expected value goes."
+        return Outcome(group, "skipped", reason), None
+    if (given == language.expected) != (group.expected is None):
+        reason = f"{where} does not have the arguments the run recorded. Please report this bug."
         return Outcome(group, "skipped", reason), None
     try:
         edit = _edit(text, call, group, language)

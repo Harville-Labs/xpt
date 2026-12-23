@@ -94,6 +94,10 @@ func ExpectFile[T any](t testing.TB, got T, path string) {
 // Ptr returns a pointer to v. `xpt accept` writes it for a pointer to a number or a string.
 func Ptr[T any](v T) *T { return &v }
 
+// As returns v as a T. `xpt accept` writes it for a named type inside an interface, where a
+// plain number or string would have another type.
+func As[T any](v T) T { return v }
+
 func plainText(value any) (string, bool) {
 	switch v := value.(type) {
 	case string:

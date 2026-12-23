@@ -7,6 +7,7 @@ fails the run itself. A runner that fails for another reason has its own output 
 
 from __future__ import annotations
 
+import configparser
 import json
 import os
 import re
@@ -14,9 +15,11 @@ import shutil
 import subprocess
 import sys
 import time
+import tomllib
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from xpt import render
 from xpt.group import Group
@@ -50,56 +53,105 @@ class Ran:
     output: str
 
 
-def suites(root: Path) -> list[Suite]:
-    """Every project under `root`, pytest first so that its report covers only its own run."""
-    found: list[Suite] = []
-    for directory in _directories(root):
-        for detect in (_pytest, _javascript, _go, _cargo):
-            found.extend(
-                Suite(runner, directory.relative_to(root).as_posix(), command)
-                for runner, command in detect(root, directory)
-            )
-    return sorted(_outermost(root, found), key=lambda s: s.runner != "pytest")
+class ProjectError(Exception):
+    pass
 
 
 Detected = Iterator[tuple[str, tuple[str, ...]]]
 
 
-def _directories(root: Path) -> Iterator[Path]:
-    for name, dirs, files in os.walk(root):
+def suites(root: Path, under: Iterable[Path]) -> list[Suite]:
+    """Every project in the directories `under`, pytest first so that its report covers only
+    its own run."""
+    found: dict[Suite, None] = {}
+    for start in under:
+        inside = [
+            Suite(runner, directory.relative_to(root).as_posix(), command)
+            for directory in _directories(start)
+            for detect in (_pytest, _javascript, _go, _cargo)
+            for runner, command in detect(root, directory)
+        ]
+        if not inside:
+            raise ProjectError(
+                f"found no project to test in {start}. xpt looks for pytest, Vitest, bun test, "
+                "Go modules, and Cargo packages. For any other runner, use xpt test -- COMMAND."
+            )
+        found.update(dict.fromkeys(_uncovered(root, inside)))
+    return sorted(found, key=lambda s: s.runner != "pytest")
+
+
+def _directories(start: Path) -> Iterator[Path]:
+    for name, dirs, files in os.walk(start):
         directory = Path(name)
         dirs[:] = sorted(d for d in dirs if d not in _NOT_PROJECTS and searched(directory / d))
         if any(m in files for m in MANIFESTS):
             yield directory
 
 
-def _outermost(root: Path, found: Iterable[Suite]) -> Iterator[Suite]:
-    """Leave out a project that the runner of one above it already covers: a Cargo workspace
-    member, and a pytest project without a lockfile of its own."""
-    above: list[Suite] = []
+def _uncovered(root: Path, found: Iterable[Suite]) -> Iterator[Suite]:
+    """Leave out a project that the same runner already tests from a directory above it."""
+    kept: list[Suite] = []
+    covers = {"pytest": _pytest_covers, "cargo": _cargo_covers}
     for suite in found:
         directory = root / suite.directory
-        covered = any(
-            a.runner == suite.runner
-            and directory != root / a.directory
-            and directory.is_relative_to(root / a.directory)
-            and (
-                suite.runner != "cargo" or "[workspace" in _text(root / a.directory / "Cargo.toml")
-            )
-            for a in above
-        )
-        locked = suite.runner == "pytest" and (directory / "uv.lock").is_file()
-        if suite.runner in ("pytest", "cargo") and covered and not locked:
+        check = covers.get(suite.runner)
+        above = [root / k.directory for k in kept if k.runner == suite.runner]
+        if check and any(directory.is_relative_to(a) and check(a, directory) for a in above):
             continue
-        above.append(suite)
+        kept.append(suite)
         yield suite
+
+
+def _pytest_covers(above: Path, directory: Path) -> bool:
+    if (directory / "uv.lock").is_file():
+        return False
+    tested = [p for pattern in _testpaths(above) for p in above.glob(pattern)]
+    return not tested or any(
+        p.is_relative_to(directory) or directory.is_relative_to(p) for p in tested
+    )
+
+
+def _testpaths(directory: Path) -> list[str]:
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.read_string(_text(directory / "pytest.ini"))
+    if ini.has_section("pytest"):
+        return ini.get("pytest", "testpaths", fallback="").split()
+    tool = _table(_toml(directory / "pyproject.toml").get("tool"))
+    pytest = _table(tool.get("pytest"))
+    paths = (_table(pytest.get("ini_options")) or pytest).get("testpaths", [])
+    return paths.split() if isinstance(paths, str) else _strings(paths)
+
+
+def _cargo_covers(above: Path, directory: Path) -> bool:
+    manifest = _toml(above / "Cargo.toml")
+    if "workspace" not in manifest:
+        return False
+    excluded = _strings(_table(manifest["workspace"]).get("exclude"))
+    return not any(directory.is_relative_to(above / e) for e in excluded)
+
+
+def _toml(path: Path) -> dict[str, object]:
+    try:
+        return tomllib.loads(_text(path))
+    except tomllib.TOMLDecodeError as error:
+        raise ProjectError(f"{path} is not valid TOML: {error}.") from None
+
+
+def _table(value: object) -> dict[str, object]:
+    return cast(dict[str, object], value) if isinstance(value, dict) else {}
+
+
+def _strings(value: object) -> list[str]:
+    return [str(v) for v in value] if isinstance(value, list) else []
 
 
 def _text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except FileNotFoundError:
         return ""
+    except (OSError, UnicodeDecodeError) as error:
+        raise ProjectError(f"{path} could not be read: {error}.") from None
 
 
 def _pytest(root: Path, directory: Path) -> Detected:
@@ -117,12 +169,10 @@ def _pytest(root: Path, directory: Path) -> Detected:
 def _javascript(root: Path, directory: Path) -> Detected:
     try:
         package = json.loads(_text(directory / "package.json") or "{}")
-    except json.JSONDecodeError:
-        return
-    if not isinstance(package, dict):
-        return
-    sections = [package.get(k) for k in ("scripts", "dependencies", "devDependencies")]
-    scripts, *dependencies = [s if isinstance(s, dict) else {} for s in sections]
+    except json.JSONDecodeError as error:
+        raise ProjectError(f"{directory / 'package.json'} is not valid JSON: {error}.") from None
+    sections = ("scripts", "dependencies", "devDependencies")
+    scripts, *dependencies = [_table(_table(package).get(k)) for k in sections]
     commands = " ".join(str(s) for s in scripts.values())
     if "vitest" in commands or any("vitest" in d for d in dependencies):
         local = (d / "node_modules" / ".bin" / "vitest" for d in _up_to(root, directory))

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 
-from xpt.languages.layout import Node
+from xpt.languages.layout import Node, visible
 from xpt.languages.unwritable import Unwritable
 from xpt.value import Bool, Bytes, Dataclass, Dict, Float, Int, Null, Ref, Seq, Set, Str, Value
 
@@ -92,8 +92,4 @@ def quote(text: str) -> str:
     if "\n" in text and "\r" not in text and all(c == "\n" or c.isprintable() for c in text):
         escaped = text.replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
         return f"`{escaped}`"
-    return (
-        json.dumps(text, ensure_ascii=False)
-        .replace("\u2028", "\\u2028")
-        .replace("\u2029", "\\u2029")
-    )
+    return visible(json.dumps(text, ensure_ascii=False), "\\u{{{:x}}}")

@@ -24,7 +24,7 @@ go svc: failed in 0.4s, 1 expect() call
 vitest web: failed in 0.9s, 1 expect() call
 ```
 
-`xpt accept`, `xpt reject`, `xpt show`, and the rest work the same for every language. `xpt test web svc` runs only the projects in those directories. For any other runner or for extra arguments, give the command: `xpt test -- go test -run TestCart ./...`.
+`xpt accept`, `xpt reject`, `xpt show`, and the rest work the same for every language. `xpt test web svc` runs only the projects in those directories. A project that another one already tests, such as a Cargo workspace member, is not run twice. For any other runner or for extra arguments, give the command: `xpt test -- go test -run TestCart ./...`.
 
 Under `xpt test`, a failed call is recorded and its test runs on, so one run reports every failed call. The runner itself then exits 0, and `xpt test` exits 1. When you start the runner yourself, a failed call fails its test as usual and nothing is recorded.
 
@@ -44,7 +44,7 @@ test("cart", () => {
 
 It works in Vitest and `bun test`. If a file also needs the runner's own `expect`, import one of them under another name.
 
-Values compare like `toStrictEqual`: `undefined`, `0` and `-0`, and values of different types all differ. xpt records JSON values, `undefined`, `bigint`, `Date`, `Map`, `Set`, `RegExp`, typed arrays, and the built-in errors by name and message. It refuses functions, symbols, class instances, and values that contain themselves. Expect a field or a plain copy of those.
+Values compare like `toStrictEqual`: `undefined`, `0` and `-0`, and values of different types all differ. xpt records JSON values, `undefined`, `bigint`, `Date`, `Map`, `Set`, `RegExp`, typed arrays, and the built-in errors by name and message. It refuses functions, symbols, class instances such as `Buffer`, arrays with holes, errors with a `cause` or other fields, and values that contain themselves. Expect a field or a plain copy of those.
 
 ## Go
 
@@ -57,9 +57,9 @@ func TestCart(t *testing.T) {
 }
 ```
 
-Accept writes composite literals with the fields that are not zero. A type from another package needs that package imported in the test file, and accept says which one is missing. `xpt.Ptr(3)` is written for a pointer to a number or a string.
+Accept writes composite literals with the fields that are not zero. A type from another package needs that package imported in the test file, and accept says which one is missing. `xpt.Ptr[int](3)` is written for a pointer to a number or a string, and `xpt.As[Level](2)` for a named type inside an interface.
 
-A nil slice or map differs from an empty one. Times compare as instants and are written in UTC. xpt refuses functions, channels, generic types, and structs with unexported fields from another package. For an error, expect `err.Error()`.
+A nil slice or map differs from an empty one. Times compare as instants and are written in UTC. xpt refuses functions, channels, generic types, and another package's unexported types and structs with unexported fields. For an error, expect `err.Error()`.
 
 Go reports only the line of a call, so put one `xpt.Expect` on a line.
 

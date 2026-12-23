@@ -6,7 +6,7 @@ import pytest
 from cli_support import xpt
 
 from xpt.languages.scan import Call, calls
-from xpt.languages.syntax import GO, RUST, TYPESCRIPT, Syntax
+from xpt.languages.syntax import GO, RUST, TSX, TYPESCRIPT, Syntax
 
 RUN = "20260101T000000-aaaa"
 
@@ -66,6 +66,28 @@ function helper(x) { expect(x) }
     ]
 
 
+@pytest.mark.parametrize(
+    ("text", "syntax", "args"),
+    [
+        ("expect(f() as Record<string, number>[])", TYPESCRIPT, 1),
+        ("expect(f() as Record<string, number> | undefined, 1)", TYPESCRIPT, 2),
+        ('expect(wrap<string, (x: number) => void>("a"))', TYPESCRIPT, 1),
+        ("expect(a<b, c>d)", TYPESCRIPT, 2),
+        ("for (let i=0; i<n; i++) { expect(i>(2), 1) }", TYPESCRIPT, 2),
+        ("expect!(BTreeMap::<String, i32>::new())", RUST, 1),
+        ("expect!(x as Map<A, B>, 1)", RUST, 2),
+        ("xpt.Expect[map[string]any](t, 5)", GO, 2),
+        ("expect(<b>hi</b>)", TSX, 1),
+        ("expect([<i>a, b</i>, <A {...x} on={() => 1} t='>' />, <></>], 2)", TSX, 2),
+        ("expect(<a href={u}>https://x.io, don't</a>, 1)", TSX, 2),
+        ("const f = <T,>(x: T) => x; expect(f(1), 2)", TSX, 2),
+        ("expect(a < b, c > d)", TSX, 2),
+    ],
+)
+def test_types_and_jsx_do_not_split_an_argument(text: str, syntax: Syntax, args: int):
+    assert [len(a) for _, a in found(text, syntax)] == [args]
+
+
 def test_go_arguments_survive_raw_strings_runes_and_comments():
     text = """
 func (s *S) Foo(t int) { x := `a"(` ; xpt.Expect(t, map[string]int{"a": 1, "b": 2},
@@ -103,6 +125,8 @@ mod tests {
         ({"js:Uint8Array": {"": [1, 2]}}, "new Uint8Array([1, 2])"),
         ({"js:RegExp": {"": "a/b\\d", "flags": "gi"}}, 'new RegExp("a/b\\\\d", "gi")'),
         ({"js:TypeError": {"": 'no "x"'}}, 'new TypeError("no \\"x\\"")'),
+        ("\ud83d", '"\\ud83d"'),
+        ("\ufeffid\u202e", '"\\ufeffid\\u202e"'),
         ({"float": "-inf"}, "Number.NEGATIVE_INFINITY"),
         ("a\n${b}`\\", "`a\n\\${b}\\`\\\\`"),
     ],
@@ -158,10 +182,13 @@ def test_a_go_line_with_two_calls_is_refused_because_go_reports_no_column(
 
 def test_a_go_type_needs_its_package_imported(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     path = tmp_path / "a_test.go"
-    path.write_text('package a\n\nimport m "x.io/money"\n\nfunc T() {\n\txpt.Expect(t, f())\n}\n')
-    fail(tmp_path, "a_test.go", 6, None, {"go:<x.io/money money>.Cents": {"": 3}})
+    path.write_text(
+        'package a\n\nimport m "x.io/money"\n'
+        'import "github.com/Harville-Labs/xpt/go"\n\nfunc T() {\n\txpt.Expect(t, f())\n}\n'
+    )
+    fail(tmp_path, "a_test.go", 7, None, {"go:<x.io/money money>.Cents": {"": 3}})
     assert xpt(capsys, "accept", "--all", "--root", str(tmp_path)).code == 0
-    assert "xpt.Expect(t, f(), m.Cents(3))" in path.read_text()
+    assert "xpt.Expect(t, f(), xpt.As[m.Cents](3))" in path.read_text()
 
 
 def test_accept_names_the_package_a_go_file_does_not_import(
@@ -175,7 +202,13 @@ def test_accept_names_the_package_a_go_file_does_not_import(
 
 
 @pytest.mark.parametrize(
-    "tag", ["go:os.Exit(1);x", "js:constructor.constructor", "js:Uint8Array;x", "go:[]int{}, x"]
+    "tag",
+    [
+        "go:os.Exit(1);x",
+        "js:constructor.constructor",
+        "js:Uint8Array;x",
+        "go:[]int{}, x",
+    ],
 )
 def test_a_record_cannot_put_code_in_a_test_through_a_type_name(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], tag: str
@@ -186,6 +219,19 @@ def test_a_record_cannot_put_code_in_a_test_through_a_type_name(
     fail(tmp_path, name, 1, None if tag.startswith("go") else 1, {tag: {"": [1]}})
     assert xpt(capsys, "accept", "--all", "--root", str(tmp_path)).code == 1
     assert (tmp_path / name).read_text() == before
+
+
+def test_a_go_type_name_is_never_written_as_a_call(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    path = tmp_path / "a_test.go"
+    path.write_text(
+        'package a\n\nimport "os"\nimport "github.com/Harville-Labs/xpt/go"\n\n'
+        "func T() {\n\txpt.Expect(t, f())\n}\n"
+    )
+    fail(tmp_path, "a_test.go", 7, None, {"go:<os os>.RemoveAll": {"": "/tmp/x"}})
+    xpt(capsys, "accept", "--all", "--root", str(tmp_path))
+    assert "RemoveAll(" not in path.read_text()
 
 
 def test_a_long_value_needs_a_file_or_force(tmp_path: Path, capsys: pytest.CaptureFixture[str]):

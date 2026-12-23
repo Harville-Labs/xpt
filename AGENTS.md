@@ -10,7 +10,7 @@ uv sync --locked && uv run pytest
 (cd rust && cargo test)
 ```
 
-`xfmt .` formats and lints every language, and runs `ty` and `tsc`. `xfmt.toml` lists its checks and pins its version: `cargo install xfmt --locked --version 0.3.0`.
+`xfmt .` formats and lints every language, and runs `ty`, `tsc`, `go vet` and Clippy. `xfmt.toml` lists its checks and pins its version: `cargo install xfmt --locked --version 0.3.0`.
 
 ```
 src/xpt/          the package, and the xpt command for every language

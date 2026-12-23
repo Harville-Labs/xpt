@@ -130,7 +130,8 @@ uv run --project bench xpt-bench report bench/published/<date>-<what> > bench/pu
 ## Development
 
 ```sh
+xfmt --check .
 cd bench
-uv run ruff format --check && uv run ruff check && uv run ty check && uv run pytest
+uv run ty check && uv run pytest
 uv run xpt-bench check
 ```

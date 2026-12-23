@@ -58,23 +58,6 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
-[tool.ruff]
-line-length = 100
-extend-exclude = ["docs/prototypes", "bench"]
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S102", "S301", "S302", "S307", "TID251"]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S307"]
-"src/xpt/probe.py" = ["S307"]
-"src/xpt/startup/_xpt_probe.py" = ["S307"]
-
-[tool.ruff.lint.flake8-tidy-imports.banned-api]
-"pickle".msg = "Recorded values are data. Rebuild them from the typed JSON tree in xpt.value."
-"marshal".msg = "Recorded values are data. Rebuild them from the typed JSON tree in xpt.value."
-"shelve".msg = "Recorded values are data. Rebuild them from the typed JSON tree in xpt.value."
-
 [tool.ty.src]
 exclude = ["docs/prototypes", "bench"]
 

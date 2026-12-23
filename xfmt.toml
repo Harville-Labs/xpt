@@ -35,3 +35,27 @@ reason = "The test proves that xpt pins utcnow() too."
 rule = "suppression"
 paths = ["/tests/test_deterministic.py"]
 reason = "ty reports utcnow() as deprecated, and the test has to call it to prove that xpt pins it."
+
+[[check]]
+name = "values-are-data"
+message = "Recorded values are data. Rebuild them from the typed JSON tree in xpt.value."
+paths = ["/src/**/*.py", "/tests/**/*.py"]
+forbid-import = ["pickle", "marshal", "shelve"]
+bad = ["import pickle", "from marshal import loads", "import shelve"]
+good = "from xpt.value import from_json"
+
+[[check]]
+name = "no-eval"
+message = "Only `xpt probe` evaluates text, the --expr and --when that its user gives. Parse it instead."
+paths = ["/src/**/*.py", "!/src/xpt/probe.py", "!/src/xpt/startup/_xpt_probe.py"]
+forbid = "eval(...)"
+bad = "eval(text)"
+good = "ast.literal_eval(text)"
+
+[[check]]
+name = "no-exec"
+message = "Run code by importing it or in a subprocess."
+paths = ["/src/**/*.py", "/tests/**/*.py"]
+forbid = "exec(...)"
+bad = "exec(text)"
+good = "spec.loader.exec_module(module)"

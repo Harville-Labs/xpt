@@ -5,14 +5,8 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
+use crate::environment::RUN;
 use crate::private::Position;
-
-/// The run `xpt test` created, `None` when the tests run without it.
-static RUN: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
-    std::env::var_os("XPT_RUN_DIR")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-});
 
 pub struct Site<'a> {
     pub source: &'a Path,

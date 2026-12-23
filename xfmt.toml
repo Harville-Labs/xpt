@@ -1,4 +1,4 @@
-required-version = "0.2.0"
+required-version = "0.3.0"
 exclude = ["docs/prototypes/"]
 
 [[allow]]
@@ -59,3 +59,34 @@ paths = ["/src/**/*.py", "/tests/**/*.py"]
 forbid = "exec(...)"
 bad = "exec(text)"
 good = "spec.loader.exec_module(module)"
+
+[[check]]
+name = "types"
+paths = ["/src/**/*.py", "/tests/**/*.py", "/pyproject.toml", "/uv.lock"]
+run = "uv run --locked ty check"
+
+[[check]]
+name = "bench-types"
+directory = "bench"
+paths = ["/bench/**/*.py", "!/bench/tasks/", "/bench/pyproject.toml", "/bench/uv.lock"]
+run = "uv run --locked ty check"
+
+[[check]]
+name = "js-types"
+directory = "js"
+paths = ["/js/**/*.ts", "/js/package.json", "/js/tsconfig.json"]
+run = "bun install --frozen-lockfile && bun run tsc --noEmit"
+
+[[check]]
+name = "go-vet"
+directory = "go"
+paths = ["/go/**/*.go", "/go/go.mod"]
+timeout = 300
+run = "go vet ./..."
+
+[[check]]
+name = "clippy"
+directory = "rust"
+paths = ["/rust/**/*.rs", "/rust/Cargo.toml"]
+timeout = 300
+run = "cargo clippy --all-targets -- -D warnings"

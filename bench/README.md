@@ -132,6 +132,6 @@ uv run --project bench xpt-bench report bench/published/<date>-<what> > bench/pu
 ```sh
 xfmt --check .
 cd bench
-uv run ty check && uv run pytest
+uv run pytest
 uv run xpt-bench check
 ```

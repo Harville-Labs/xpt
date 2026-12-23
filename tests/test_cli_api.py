@@ -226,35 +226,31 @@ def test_api_json_keeps_the_full_signature_and_its_parameters(
     assert data["command"] == "api"
     assert (data["package"], data["version"], data["stdlib"]) == ("xptshapes", "1.2.3", False)
     [module] = data["modules"]
-    assert module["entries"] == [
-        {
-            "name": "parse",
-            "kind": "function",
-            "module": "xptshapes.units",
-            "resolved": "static",
-            "signatures": [
+    assert module["entries"] == [{
+        "name": "parse",
+        "kind": "function",
+        "module": "xptshapes.units",
+        "resolved": "static",
+        "signatures": [{
+            "text": "(text: str, default: str = 'a default too long to show') -> Meters",
+            "params": [
                 {
-                    "text": "(text: str, default: str = 'a default too long to show') -> Meters",
-                    "params": [
-                        {
-                            "name": "text",
-                            "kind": "positional",
-                            "annotation": "str",
-                            "default": None,
-                        },
-                        {
-                            "name": "default",
-                            "kind": "positional",
-                            "annotation": "str",
-                            "default": "'a default too long to show'",
-                        },
-                    ],
-                    "returns": "Meters",
-                }
+                    "name": "text",
+                    "kind": "positional",
+                    "annotation": "str",
+                    "default": None,
+                },
+                {
+                    "name": "default",
+                    "kind": "positional",
+                    "annotation": "str",
+                    "default": "'a default too long to show'",
+                },
             ],
-            "doc": "Parse a length like 3m.",
-        }
-    ]
+            "returns": "Meters",
+        }],
+        "doc": "Parse a length like 3m.",
+    }]
     assert (data["more"], data["unresolved"], data["notes"]) == (0, 0, [])
 
 

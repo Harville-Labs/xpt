@@ -166,20 +166,16 @@ def test_show_json_carries_the_hunks(project: pytest.Pytester, capsys: pytest.Ca
     assert group["changed_code"] == {
         "status": "ran",
         "since": "main",
-        "functions": [
-            {
-                "path": "shop.py",
-                "function": "total",
-                "hunks": [
-                    {
-                        "line": 5,
-                        "count": 1,
-                        "removed": ["    rate = 0.1"],
-                        "added": ["    rate = 0.2"],
-                    }
-                ],
-            }
-        ],
+        "functions": [{
+            "path": "shop.py",
+            "function": "total",
+            "hunks": [{
+                "line": 5,
+                "count": 1,
+                "removed": ["    rate = 0.1"],
+                "added": ["    rate = 0.2"],
+            }],
+        }],
         "stale": [],
         "note": "",
     }

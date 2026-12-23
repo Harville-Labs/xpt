@@ -216,13 +216,11 @@ def test_pytest_output_also_says_what_was_accepted(
 ):
     result = run(project, f"--expect-accept={ids['test_first']},zzzz", *report)
     assert source(project) == FIRST_ACCEPTED
-    result.stdout.fnmatch_lines(
-        [
-            "zzzz  unknown",
-            "  No expect failure in this run has this id. A test that passes now has none.",
-            "Accepted 1 expectation: test_sample.py:8. Not accepted: zzzz unknown.",
-        ]
-    )
+    result.stdout.fnmatch_lines([
+        "zzzz  unknown",
+        "  No expect failure in this run has this id. A test that passes now has none.",
+        "Accepted 1 expectation: test_sample.py:8. Not accepted: zzzz unknown.",
+    ])
 
 
 @pytest.mark.parametrize(

@@ -29,7 +29,6 @@ def _chain() -> None:
         if error.name != "sitecustomize":
             raise
     finally:
-        # The import system reads this file's module back from sys.modules after it runs.
         sys.modules.setdefault(__name__, mine)
 
 
@@ -63,8 +62,6 @@ def _install() -> None:
             hooks.threadhook(args)
 
     sys.excepthook = excepthook
-    # threading copies _thread._excepthook when it is first imported, so setting it here
-    # covers threads without importing threading at startup.
     _thread._excepthook = threadhook
     if "threading" in sys.modules:
         sys.modules["threading"].excepthook = threadhook  # ty: ignore[missing-attribute]

@@ -69,14 +69,12 @@ NAMESPACE: dict[str, object] = {
     "Mode": Mode,
 }
 
-zones = st.sampled_from(
-    [
-        None,
-        UTC,
-        timezone(timedelta(hours=5, minutes=30)),
-        timezone(-timedelta(hours=3), "X"),
-    ]
-)
+zones = st.sampled_from([
+    None,
+    UTC,
+    timezone(timedelta(hours=5, minutes=30)),
+    timezone(-timedelta(hours=3), "X"),
+])
 natives = st.one_of(
     st.datetimes(timezones=zones),
     st.dates(),

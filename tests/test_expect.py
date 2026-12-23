@@ -63,16 +63,14 @@ def test_multiline_text_is_reported_as_a_line_diff():
 
 
 def test_a_failing_expect_fails_under_plain_unittest(tmp_path: Path):
-    (tmp_path / "test_plain.py").write_text(
-        textwrap.dedent("""\
+    (tmp_path / "test_plain.py").write_text(textwrap.dedent("""\
             import unittest
             from xpt import expect
 
             class T(unittest.TestCase):
                 def test_it(self):
                     expect([1], [2])
-            """)
-    )
+            """))
     run = subprocess.run(
         [sys.executable, "-m", "unittest", "test_plain"],
         cwd=tmp_path,

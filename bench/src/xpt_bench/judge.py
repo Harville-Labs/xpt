@@ -173,19 +173,17 @@ def judge(
         for entry in entries:
             score = by_label[entry.label]
             key[f"{name}/{entry.label}"] = entry.run.id
-            rows.append(
-                {
-                    "run_id": entry.run.id,
-                    "task": name,
-                    "variant": entry.run.variant,
-                    "agent": entry.run.agent,
-                    "label": entry.label,
-                    "scores": score.scores,
-                    "total": score.total,
-                    "notes": score.notes,
-                    "judge_model": model or "codex default",
-                }
-            )
+            rows.append({
+                "run_id": entry.run.id,
+                "task": name,
+                "variant": entry.run.variant,
+                "agent": entry.run.agent,
+                "label": entry.label,
+                "scores": score.scores,
+                "total": score.total,
+                "notes": score.notes,
+                "judge_model": model or "codex default",
+            })
     (results / KEY_FILE).write_text(json.dumps(key, indent=2) + "\n")
     with (results / JUDGE_FILE).open("w") as f:
         f.writelines(json.dumps(row, sort_keys=True) + "\n" for row in rows)

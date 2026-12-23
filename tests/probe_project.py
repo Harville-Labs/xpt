@@ -67,7 +67,7 @@ raise SystemExit(3)
 """,
 }
 
-LINE = 6  # sums.append(sum(chunk))
+LINE = 6
 
 
 def write(root: Path) -> Path:

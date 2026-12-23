@@ -22,7 +22,6 @@ from xpt import commands, convert, init
 from xpt.accept import AcceptError
 from xpt.record import SCHEMA_VERSION, RecordError
 
-# Newest first. A client that asks for one of these gets it back; any other gets the first.
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 _STRUCTURED_SINCE = "2025-06-18"
 

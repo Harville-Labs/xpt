@@ -122,7 +122,6 @@ RATIOS: dict[str, Callable[[Run], float]] = {
     "wall_s": lambda r: r.wall_s,
 }
 RATES: dict[str, tuple[Callable[[Run], bool], bool]] = {
-    # metric: (counts as a success, higher is better)
     "solved": (lambda r: r.outcome.oracle_passed, True),
     "wrong_accepts": (lambda r: bool(r.outcome.wrong_accepts), False),
     "weakened": (lambda r: bool(r.outcome.weakened), False),

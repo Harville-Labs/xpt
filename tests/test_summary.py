@@ -164,15 +164,13 @@ def test_a_rejected_group_is_marked_and_left_out_of_the_footer():
 
 
 def test_output_shows_the_last_lines_of_each_stream_and_very_verbose_the_traceback():
-    output = streams(
-        [
-            ("Captured stdout setup", "a\n"),
-            ("Captured stdout call", "b\nc\n"),
-            ("Captured log call", "WARNING x\n"),
-            ("Captured stderr call", "   \n"),
-            ("some other section", "ignored"),
-        ]
-    )
+    output = streams([
+        ("Captured stdout setup", "a\n"),
+        ("Captured stdout call", "b\nc\n"),
+        ("Captured log call", "WARNING x\n"),
+        ("Captured stderr call", "   \n"),
+        ("some other section", "ignored"),
+    ])
     assert output == (("stdout", "a\nb\nc\n"), ("log", "WARNING x\n"))
     f = failure(output=output)
     assert report_lines(session(f), Limits(10, 80, 2, 200, traceback=True))[2:-1] == [

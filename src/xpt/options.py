@@ -141,11 +141,9 @@ def _strip(value: Value, pattern: Pattern, at: ValuePath) -> Value:
         case Dict(items) if not isinstance(step, Attr):
             if not rest:
                 return Dict(tuple((k, v) for k, v in items if not _hits(step, k)))
-            return Dict(
-                tuple(
-                    (k, _strip(v, rest, (*at, Key(k))) if _hits(step, k) else v) for k, v in items
-                )
-            )
+            return Dict(tuple(
+                (k, _strip(v, rest, (*at, Key(k))) if _hits(step, k) else v) for k, v in items
+            ))
         case Seq(kind, items) if not isinstance(step, Attr):
             hits = [i for i in range(len(items)) if step == Every() or _index(step) == i]
             if hits and not rest:

@@ -171,18 +171,16 @@ def test_a_record_with_a_bad_field_names_the_field(tmp_path: Path):
     assert message.endswith("main.jsonl:2: schema_version is 2, and this xpt reads version 1.")
     message = malformed(
         tmp_path / "b",
-        json.dumps(
-            {
-                "schema_version": 1,
-                "run": "r",
-                "test": "t",
-                "site": {"kind": "unlocatable", "reason": "r", "path": "p", "line": 1},
-                "status": "mismatch",
-                "expected": {"set": "no"},
-                "actual": 1,
-                "detail": "",
-            }
-        ),
+        json.dumps({
+            "schema_version": 1,
+            "run": "r",
+            "test": "t",
+            "site": {"kind": "unlocatable", "reason": "r", "path": "p", "line": 1},
+            "status": "mismatch",
+            "expected": {"set": "no"},
+            "actual": 1,
+            "detail": "",
+        }),
     )
     assert "main.jsonl:2: expected: unknown tagged value" in message
 

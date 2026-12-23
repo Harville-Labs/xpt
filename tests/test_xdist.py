@@ -130,7 +130,6 @@ def test_every_workers_observations_land_in_one_run_and_group_as_without_xdist(
 def test_conflicting_values_from_different_workers_are_one_conflict_that_accept_refuses(
     project: pytest.Pytester,
 ):
-    # Two groups and two workers: loadgroup hands each worker one group to start with.
     first = run(project, *SPLIT, "-k", "test_conflict")
     conflict = ids(first)["test_conflict"]
     workers = observed_by_worker(project)

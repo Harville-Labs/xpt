@@ -52,8 +52,6 @@ class Target:
     when: str | None = None
 
 
-# ---- in the probed process ----------------------------------------------------------------
-
 _hooks: dict[str, Hooks] = {}
 
 
@@ -99,9 +97,6 @@ def _chain(frame: FrameType, root: str) -> list[Json]:
             )
         caller = caller.f_back
     return chain[::-1]
-
-
-# ---- in xpt probe -------------------------------------------------------------------------
 
 
 class _Parser(argparse.ArgumentParser):

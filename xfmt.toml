@@ -1,0 +1,2 @@
+required-version = "0.2.0"
+exclude = ["docs/prototypes/"]

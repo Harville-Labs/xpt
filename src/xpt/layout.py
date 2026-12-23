@@ -65,6 +65,5 @@ def _flat(part: Part, names: Mapping[str, str]) -> str:
 def _exploded(part: Part, indent: int, names: Mapping[str, str]) -> str:
     if isinstance(part, str):
         return part
-    # The trailing comma counts toward the width of the literal's first line.
     column = indent + display_width(part.label) + 1
     return part.label + to_source(part.value, indent, WIDTH, column=column, names=names)

@@ -14,8 +14,6 @@ import (
 	"unicode/utf8"
 )
 
-// encoder writes a value as the tagged JSON that xpt reads. pkg is the import path of the
-// test, whose types need no qualifier.
 type encoder struct {
 	pkg    string
 	active map[uintptr]bool
@@ -36,8 +34,6 @@ func encode[T any](value T, pkg string) (json.RawMessage, error) {
 	return json.RawMessage(out), err
 }
 
-// value encodes v. boxed means its static type is an interface, so a literal must name its
-// type where an untyped constant would become another one.
 func (e encoder) value(v reflect.Value, path string, boxed bool) (string, error) {
 	switch v.Kind() {
 	case reflect.Bool:
@@ -143,8 +139,6 @@ func (e encoder) dict(v reflect.Value, path string, boxed bool) (string, error) 
 	return tagged(name, object(pairs, byName)), nil
 }
 
-// object is a JSON object when every key is a string, tagged when it has one key and so could
-// be taken for a tag, and a list of pairs otherwise.
 func object(pairs []string, byName bool) string {
 	for i, pair := range pairs {
 		key, item, _ := strings.Cut(pair, "\x00")
@@ -164,7 +158,6 @@ func object(pairs []string, byName bool) string {
 	return "{" + inner + "}"
 }
 
-// none is a nil slice, map, or pointer, which an interface keeps the type of.
 func (e encoder) none(v reflect.Value, path string, boxed bool) (string, error) {
 	if boxed {
 		return "", unsupportedError{path, "is a nil " + v.Type().String() + " in an interface"}
@@ -225,14 +218,10 @@ func (e encoder) fields(v reflect.Value, prefix, path string) (string, error) {
 	return "{" + string(quoted("go:"+prefix+name)) + ":{" + strings.Join(parts, ",") + "}}", nil
 }
 
-// zeroInInterface reports a zero such as any(0). Its type is recorded so that xpt does not
-// leave the field out of the literal the way it leaves out a field with its zero value.
 func zeroInInterface(v reflect.Value) bool {
 	return v.Kind() == reflect.Interface && !v.IsNil() && v.Elem().IsZero()
 }
 
-// typeName is t as Go source, with each type from another package written as
-// <import/path name>.Type so that xpt can use the name the test file imports it by.
 func (e encoder) typeName(t reflect.Type, path string) (string, error) {
 	if t.Name() != "" {
 		switch {
@@ -294,7 +283,6 @@ func quoted(text string) json.RawMessage {
 	return json.RawMessage(strings.TrimSuffix(out.String(), "\n"))
 }
 
-// float keeps a decimal point or exponent, so a whole number still reads back as a float.
 func float(f float64, bits int) string {
 	switch {
 	case math.IsNaN(f):

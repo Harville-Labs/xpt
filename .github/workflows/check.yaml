@@ -65,10 +65,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pytest: "8.0.2", xdist: "3.5.0" }
-          - { pytest: "8.4.2", xdist: "3.8.0" }
-          - { pytest: "9.0.3", xdist: "3.8.0" }
-          - { pytest: "9.2.0", xdist: "3.5.0" }
+          - {pytest: "8.0.2", xdist: "3.5.0"}
+          - {pytest: "8.4.2", xdist: "3.8.0"}
+          - {pytest: "9.0.3", xdist: "3.8.0"}
+          - {pytest: "9.2.0", xdist: "3.5.0"}
     name: pytest ${{ matrix.pytest }}, xdist ${{ matrix.xdist }}
     runs-on: ubuntu-latest
     steps:

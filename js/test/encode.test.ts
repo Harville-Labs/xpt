@@ -6,18 +6,16 @@ const same = (a: unknown, b: unknown) => canonical(encode(a)) === canonical(enco
 test("key order does not matter in objects, maps and sets", () => {
   expect(same({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true);
   expect(same(new Set([1, 2]), new Set([2, 1]))).toBe(true);
-  expect(
-    same(
-      new Map([
-        [1, "a"],
-        [2, "b"],
-      ]),
-      new Map([
-        [2, "b"],
-        [1, "a"],
-      ]),
-    ),
-  ).toBe(true);
+  expect(same(
+    new Map([
+      [1, "a"],
+      [2, "b"],
+    ]),
+    new Map([
+      [2, "b"],
+      [1, "a"],
+    ]),
+  )).toBe(true);
 });
 
 test("values of different types differ", () => {

@@ -1,6 +1,5 @@
-from xpt import expect
-
 from inventory.stock import apply_receipt, reorder_list, stock_value
+from xpt import expect
 
 ON_HAND = {"BOLT-M4-20": 120, "NUT-M4": 15, "WASHER-M4": 0}
 
@@ -20,7 +19,10 @@ def test_reorder_lists_skus_below_their_minimum():
 
 
 def test_stock_value_skips_empty_bins():
-    expect(stock_value(ON_HAND, {"BOLT-M4-20": 12, "NUT-M4": 4, "WASHER-M4": 1}), {"lines": 2, "total_cents": 1500})
+    expect(
+        stock_value(ON_HAND, {"BOLT-M4-20": 12, "NUT-M4": 4, "WASHER-M4": 1}),
+        {"lines": 2, "total_cents": 1500},
+    )
 
 
 def test_stock_value_of_an_empty_warehouse():

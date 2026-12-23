@@ -10,9 +10,6 @@ import (
 	"sync"
 )
 
-// runDirectory is the run `xpt test` created, "" when the tests run without it. It is read
-// during each test because Go ignores what a package reads as it loads when it decides
-// whether a cached result still holds.
 func runDirectory() string { return os.Getenv("XPT_RUN_DIR") }
 
 var writing sync.Mutex
@@ -44,8 +41,6 @@ type recordedLine struct {
 	Actual        json.RawMessage `json:"actual,omitempty"`
 }
 
-// siteState is what one call site has done so far. A call that passes for one case and fails
-// for another has no value that suits both, and the run shows that only if it holds the pass.
 type siteState struct {
 	passed json.RawMessage
 	test   string
@@ -68,7 +63,6 @@ func stateOf(at position) *siteState {
 	return sites[key]
 }
 
-// pass notes a call whose value was as expected.
 func pass(test string, at position, expected json.RawMessage) error {
 	if runDirectory() == "" {
 		return nil
@@ -84,7 +78,6 @@ func pass(test string, at position, expected json.RawMessage) error {
 	return write(test, at, observation{Status: "passed", Expected: expected, Actual: expected})
 }
 
-// record adds a failed call to the run, and reports whether there is one.
 func record(test string, at position, seen observation) (bool, error) {
 	if runDirectory() == "" {
 		return false, nil
@@ -142,7 +135,6 @@ func write(test string, at position, seen observation) error {
 	return out.Close()
 }
 
-// saveCopy keeps a copy of a file as it was during the run, named by its digest.
 func saveCopy(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {

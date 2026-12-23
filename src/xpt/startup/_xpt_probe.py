@@ -154,20 +154,18 @@ class Probe:
         if self.pid != os.getpid():
             return
         try:
-            self._write(
-                {
-                    "kind": "process",
-                    "pid": self.pid,
-                    "executable": sys.executable,
-                    "tracer": self.tracer,
-                    "reached": self.reached,
-                    "hits": self.hits,
-                    "recorded": self.recorded,
-                    "when_errors": self.when_errors,
-                    "when_error": self.when_error,
-                    "error": self.error,
-                }
-            )
+            self._write({
+                "kind": "process",
+                "pid": self.pid,
+                "executable": sys.executable,
+                "tracer": self.tracer,
+                "reached": self.reached,
+                "hits": self.hits,
+                "recorded": self.recorded,
+                "when_errors": self.when_errors,
+                "when_error": self.when_error,
+                "error": self.error,
+            })
             if self.file is not None:
                 self.file.close()
         except Exception:

@@ -81,13 +81,11 @@ def load_task(root: Path) -> Task:
     data = tomllib.loads(path.read_text())
     traps = []
     for entry in data.get("wrong_accept", []):
-        traps.append(
-            WrongAccept(
-                file=_require(entry, "file", str, path),
-                pattern=re.compile(_require(entry, "pattern", str, path)),
-                why=_require(entry, "why", str, path),
-            )
-        )
+        traps.append(WrongAccept(
+            file=_require(entry, "file", str, path),
+            pattern=re.compile(_require(entry, "pattern", str, path)),
+            why=_require(entry, "why", str, path),
+        ))
     return Task(
         name=root.name,
         root=root,

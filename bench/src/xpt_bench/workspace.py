@@ -52,8 +52,6 @@ def neutrality_problems(text: str, words: list[str]) -> list[str]:
 
 
 def clean_env(cache: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
-    # A parent Claude Code session exports CLAUDE* variables that would make the
-    # child agent attach to that session instead of starting its own.
     env = {
         k: v
         for k, v in os.environ.items()

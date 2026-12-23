@@ -126,11 +126,17 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     _check_writes(config)
     workerinput = getattr(config, "workerinput", None)
-    run = workerinput["xpt_run"] if workerinput else record.new_run_id()
-    worker = workerinput["workerid"] if workerinput else "main"
-    record.recorder.configure(
-        config.rootpath, run, worker, record=not config.getoption("expect_no_record")
-    )
+    if workerinput:
+        root, run, worker = (
+            Path(workerinput["xpt_root"]),
+            workerinput["xpt_run"],
+            workerinput["workerid"],
+        )
+    else:
+        root, run = record.environment().shared or (config.rootpath, record.new_run_id())
+        worker = "main"
+        os.environ.pop(record.RUN_DIRECTORY, None)
+    record.recorder.configure(root, run, worker, record=not config.getoption("expect_no_record"))
     if config.getoption("xpt_trace") or config.getoption("xpt_map"):
         _start_trace(config)
     if config.getoption("xpt_map"):
@@ -234,11 +240,12 @@ def _mode(config: pytest.Config) -> str:
 @pytest.hookimpl(optionalhook=True)
 def pytest_configure_node(node: Any) -> None:
     node.workerinput["xpt_run"] = record.recorder.run
+    node.workerinput["xpt_root"] = str(record.recorder.root)
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_protocol(item: pytest.Item) -> Generator[None, object, object]:
-    test = record.base_nodeid(item.nodeid)
+    test = _rebased(item.config.rootpath, record.base_nodeid(item.nodeid))
     record.recorder.test = test
     tracer = item.config.stash.get(_TRACER, None)
     if _TRACED not in item.config.stash:
@@ -286,6 +293,14 @@ def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> Generator[None, object, o
     for later in rest:
         first.add_note("".join(traceback.format_exception_only(later)).rstrip())
     raise first
+
+
+def _rebased(rootpath: Path, nodeid: str) -> str:
+    """The node id from the root of the run, which `xpt test` may start above pytest's own."""
+    root = record.recorder.root
+    if rootpath == root or not rootpath.is_relative_to(root):
+        return nodeid
+    return f"{rootpath.relative_to(root).as_posix()}/{nodeid}"
 
 
 def _stops_at_first(item: pytest.Function) -> bool:
@@ -412,7 +427,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     create = config.getoption("expect_create")
     if not ids and not create:
         return
-    root = config.rootpath
+    root = record.recorder.root
     groups = _groups(root, record.recorder.run)
     if ids:
         chosen, unknown = pick(groups, ids)

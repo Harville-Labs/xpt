@@ -6,7 +6,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/xpt)](https://pypi.org/project/xpt/)
 [![License](https://img.shields.io/pypi/l/xpt)](LICENSE)
 
-Inline expect tests for Python, built so coding agents can work with them cheaply and safely.
+Inline expect tests for Python, TypeScript, Go, and Rust, built so coding agents can work with them cheaply and safely.
 
 ```python
 from xpt import expect
@@ -37,6 +37,7 @@ Outside pytest, `xpt run -- python app.py` prints a crash in the same short shap
 A run records what `expect` saw under `.xpt/`. Then:
 
 ```sh
+xpt test              # run every project's tests, in any language
 xpt failures          # each failed call site with its diff, and the next command
 xpt show a81f         # one call site, with its function and tests
 xpt accept a81f       # write the actual value into the test source
@@ -47,6 +48,8 @@ xpt coverage -- pytest  # changed lines no test ran, grouped by function
 xpt runs              # recorded runs, newest first
 xpt clean             # delete .xpt/
 ```
+
+`xpt test` runs every project's tests in a repository, with pytest, Vitest, `bun test`, `go test`, and `cargo test`, and reports their failed calls together. The other commands then work the same for each language. See [TypeScript, Go, and Rust](https://harville-labs.github.io/xpt/languages/).
 
 Two commands help a project start:
 

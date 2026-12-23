@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from xpt.rewrite import Outcome
+from xpt.outcome import Outcome
 
 
 @dataclass(frozen=True, slots=True)

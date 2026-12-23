@@ -1,0 +1,16 @@
+[package]
+name = "xpt"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+description = "Expect tests whose values are recorded, reviewed, and accepted with the xpt command."
+repository = "https://github.com/Harville-Labs/xpt"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

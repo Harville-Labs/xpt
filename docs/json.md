@@ -30,6 +30,8 @@ Values use xpt's recorded form. It is plain JSON where JSON can say the type, an
 | `Color.RED` from module `shop` | `{"ref": "shop:Color.RED"}` |
 | `Perm.R \| Perm.W` from module `shop` | `{"shop:Perm": {"": 3}}` |
 
+TypeScript and Go values use the same form with their own type names, such as `{"js:Date": {"": "2000-01-02T00:00:00.000Z"}}` and `{"go:[]int": {"": [1, 2]}}`. A Rust value is its text.
+
 A constructor call's field `""` is its one positional argument and adds no step to a path. A date or time records every field, so a diff reads `value.hour: 0 -> 12`. `tzinfo` is left out when it is `None` and `fold` when it is 0. The integer fields must be in range and a `timedelta` normalized, as Python stores it. A UUID is its lowercase hyphenated text, a decimal is `str(Decimal)`, which keeps the exponent, and a path is its text with forward slashes. Reading a record refuses any of these that is malformed or not in that canonical form, rather than writing a different value than was recorded.
 
 A file written by `expect.file("x.json")` uses the same form, except that a dict of string keys is a plain object unless it has exactly one key.
@@ -365,6 +367,29 @@ A skip's `line` is `null` when the whole file was skipped.
 - `all` is true when every test has to run, and `reason` says why, as `no map of the tests; build it with pytest --xpt-map`. `tests` is then empty.
 - `since` is the ref diffed against, null when there was no diff.
 - Each `id` is a pytest node id or a whole test file, and can be passed to pytest as it is. `tests` is empty when no test ran the changed code.
+
+## Test
+
+`xpt test --json` returns the run, its groups in the form above, and one entry per runner. `output` is empty when the runner passed, and `code` is null when it could not start.
+
+```json
+{
+  "schema_version": 1,
+  "command": "test",
+  "run": "20261222T150800-b910",
+  "suites": [
+    {
+      "runner": "go",
+      "directory": "svc",
+      "command": ["go", "test", "./..."],
+      "code": 0,
+      "seconds": 0.412,
+      "output": ""
+    }
+  ],
+  "groups": []
+}
+```
 
 ## Runs
 

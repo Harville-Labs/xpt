@@ -1,6 +1,6 @@
 [project]
 site_name = "xpt"
-site_description = "Inline expect tests for Python, built for coding agents and the people reviewing their work."
+site_description = "Inline expect tests for Python, TypeScript, Go, and Rust, built for coding agents and the people reviewing their work."
 site_url = "https://harville-labs.github.io/xpt/"
 repo_url = "https://github.com/Harville-Labs/xpt"
 repo_name = "Harville-Labs/xpt"
@@ -12,6 +12,7 @@ nav = [
     { "expect()" = "expect.md" },
     { "Reviewing failures" = "review.md" },
     { "pytest report" = "pytest.md" },
+    { "TypeScript, Go, and Rust" = "languages.md" },
     { "Tracebacks outside pytest" = "traceback.md" },
     { "Probing a line" = "probe.md" },
     { "Coding agents" = "agents.md" },

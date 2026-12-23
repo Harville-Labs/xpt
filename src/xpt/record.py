@@ -8,15 +8,17 @@ import re
 import secrets
 import shutil
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import CodeType
 from typing import Literal, TextIO, TypeVar, cast
 
 from xpt import sources
+from xpt.languages.locate import locate
 from xpt.options import PLAIN, Options, options
-from xpt.site import CallSite, Unlocatable
+from xpt.site import CallSite, Unlocatable, relative_path
+from xpt.stored import sha
 from xpt.value import Value, canonical, from_json, to_json
 
 Status = Literal["missing", "mismatch", "unsupported", "returned", "passed"]
@@ -28,10 +30,13 @@ MAX_STORED_BYTES = 16_000_000
 KEEP_RUNS = 5
 DIRECTORY = ".xpt"
 SOURCE = "source"
+COPIES = "sources"
+RUN_DIRECTORY = "XPT_RUN_DIR"
 
 _STATUSES: tuple[Status, ...] = ("missing", "mismatch", "unsupported", "returned", "passed")
 _RUN_ID = re.compile(r"\d{8}T\d{6}-[0-9a-f]{4}")
 _SHA = re.compile(r"[0-9a-f]{64}")
+_COPY = re.compile(r"[\w-]+")
 
 T = TypeVar("T")
 
@@ -65,11 +70,18 @@ def new_run_id() -> str:
     return f"{datetime.now(UTC):%Y%m%dT%H%M%S}-{secrets.token_hex(2)}"
 
 
+def run_id(text: str) -> str:
+    if not _RUN_ID.fullmatch(text):
+        raise RecordError(f"{text!r} is not a run id. Run ids look like 20260101T120000-ab12.")
+    return text
+
+
 @dataclass(frozen=True, slots=True)
 class Environment:
     record: bool
     worker: str
     report: str | None
+    shared: tuple[Path, str] | None
 
 
 def environment() -> Environment:
@@ -78,7 +90,16 @@ def environment() -> Environment:
         record=not os.environ.get("XPT_NO_RECORD"),
         worker=os.environ.get("PYTEST_XDIST_WORKER") or "main",
         report=os.environ.get("XPT_REPORT") or None,
+        shared=_shared_run(os.environ.get(RUN_DIRECTORY)),
     )
+
+
+def _shared_run(directory: str | None) -> tuple[Path, str] | None:
+    """The root and id of the run `xpt test` started, from its `<root>/.xpt/runs/<id>`."""
+    if not directory:
+        return None
+    path = Path(directory)
+    return path.parents[2], run_id(path.name)
 
 
 _XDIST_GROUP = re.compile(r"@[^\[\]@/:]+$")
@@ -111,7 +132,8 @@ class Recorder:
     @classmethod
     def from_environment(cls) -> Recorder:
         env = environment()
-        return cls(Path.cwd(), new_run_id(), env.worker, env.record)
+        root, run = env.shared or (Path.cwd(), new_run_id())
+        return cls(root, run, env.worker, env.record)
 
     def configure(self, root: Path, run: str, worker: str, *, record: bool) -> None:
         self._close()
@@ -190,9 +212,37 @@ def load_run(root: Path, run: str | None = None) -> list[Observation]:
     run_dir = directory / "runs" / run_id(run)
     if not run_dir.is_dir():
         raise RecordError(f"there is no run {run} in {(directory / 'runs').as_posix()}.")
-    return [
-        o for path in sorted(run_dir.glob("*.jsonl")) for o in read_jsonl(root, path, from_record)
-    ]
+
+    def parse(data: object) -> Observation:
+        return from_record(data, lambda site: _from_position(root, run_dir, site))
+
+    return [o for path in sorted(run_dir.glob("*.jsonl")) for o in read_jsonl(root, path, parse)]
+
+
+Resolve = Callable[[dict[str, object]], CallSite | Unlocatable]
+
+
+def _from_position(root: Path, run_dir: Path, site: dict[str, object]) -> CallSite | Unlocatable:
+    """The call site at the position another language's library recorded."""
+    source = locate_copy(run_dir, json_str(site, "source"))
+    column = json_int(site, "column") if "column" in site else None
+    found = locate(root, json_str(site, "path"), source, json_int(site, "line"), column)
+    if "file" not in site or isinstance(found, Unlocatable):
+        return found
+    file = relative_path(json_str(site, "file"), root)
+    copied = json_str(site, "file_copy")
+    data = locate_copy(run_dir, copied).read_bytes() if copied else None
+    return replace(found, file=file, arg_sha=sha(data))
+
+
+def locate_copy(run_dir: Path, name: str) -> Path:
+    if not _COPY.fullmatch(name):
+        raise ValueError(f"{name!r} does not name a file the run copied.")
+    return run_dir / COPIES / name
+
+
+def _no_position(site: dict[str, object]) -> CallSite | Unlocatable:
+    raise ValueError("a position is resolved only when its run is loaded.")
 
 
 def source_digest(root: Path, run: str) -> str | None:
@@ -222,12 +272,6 @@ def run_ids(root: Path) -> list[str]:
     """The ids of the run directories under `.xpt/runs`, oldest first."""
     runs = root / DIRECTORY / "runs"
     return sorted(p.name for p in runs.glob("*") if _RUN_ID.fullmatch(p.name) and p.is_dir())
-
-
-def run_id(text: str) -> str:
-    if not _RUN_ID.fullmatch(text):
-        raise RecordError(f"{text!r} is not a run id. Run ids look like 20260101T120000-ab12.")
-    return text
 
 
 def read_jsonl(root: Path, path: Path, parse: Callable[[object], T]) -> list[T]:
@@ -305,15 +349,20 @@ def versioned(data: object) -> dict[str, object]:
     return record
 
 
-def from_record(data: object) -> Observation:
+def from_record(data: object, resolve: Resolve = _no_position) -> Observation:
     record = versioned(data)
     status = json_str(record, "status")
     if status not in _STATUSES:
         raise ValueError(f"status must be one of {', '.join(_STATUSES)}, got {status!r}.")
+    place = json_object(record.get("site"), "site")
+    site = resolve(place) if place.get("kind") == "position" else _decode_site(place)
+    test = json_str(record, "test")
+    if not test:
+        test = f"{site.path}::{site.qualname}" if isinstance(site, CallSite) else site.path
     return Observation(
         run=json_str(record, "run"),
-        test=json_str(record, "test"),
-        site=_decode_site(json_object(record.get("site"), "site")),
+        test=test,
+        site=site,
         status=status,
         expected=_value(record, "expected"),
         actual=_value(record, "actual"),

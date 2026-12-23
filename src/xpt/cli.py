@@ -29,6 +29,7 @@ from xpt.commands import (
     reject,
     runs,
     show,
+    test_command,
 )
 from xpt.record import SCHEMA_VERSION, RecordError
 
@@ -93,6 +94,11 @@ def _parser() -> argparse.ArgumentParser:
         sub.set_defaults(handler=handler)
         return sub
 
+    sub = add("test", test_command, "run every project's tests, in any language, and report once")
+    sub.usage = (
+        "xpt test [--json] [--root ROOT] [path ...] | xpt test [--json] -- command [arg ...]"
+    )
+    sub.add_argument("paths", nargs="*", type=Path, metavar="path", help="only projects in these")
     add("failures", failures, "list the failed call sites of a run, with their diffs", picked)
     sub = add("show", show, "show one call site", picked, since)
     sub.add_argument("id")
@@ -207,12 +213,18 @@ def _run(argv: Sequence[str], verbose: int) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(encoding="utf-8")
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["probe"]:
         return probe.main(argv[1:])
+    command: list[str] = []
+    if argv[:1] == ["test"] and "--" in argv:
+        at = argv.index("--")
+        argv, command = argv[:at], argv[at + 1 :]
     try:
         args = _parser().parse_args(argv)
+        if args.command == "test":
+            args.argv = command
         if args.command == "run":
             return _run(args.argv, args.verbose)
         if args.command == "affected" and (command := command_argv(args.argv)):

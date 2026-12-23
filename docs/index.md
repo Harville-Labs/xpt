@@ -10,6 +10,8 @@ def test_parser():
     expect(parse("x + y"))
 ```
 
+It also works in [TypeScript, Go, and Rust](languages.md) tests.
+
 xpt has no runtime dependencies. It ships an `expect` function, a pytest plugin with a short report, and an `xpt` command for reviewing and accepting what a run recorded.
 
 ## Install

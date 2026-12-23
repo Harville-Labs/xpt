@@ -9,9 +9,9 @@ from xpt.decisions import FILE, RejectOutcome
 from xpt.diff import Change, Diff
 from xpt.flaky import Volatile
 from xpt.group import Group
+from xpt.outcome import Outcome
 from xpt.path import format_path
 from xpt.report import MAX_CHANGES, MAX_CHARS, changes, cut, line_diff, show
-from xpt.rewrite import Outcome
 from xpt.site import CallSite, Unlocatable
 from xpt.value import Json, to_json
 from xpt.verify import Rerun
@@ -43,11 +43,11 @@ def group_lines(g: Group, *, verbose: bool = False, full: bool = False) -> Lines
     found = group_diff(g)
     if found is not None:
         if full and g.expected is not None:
-            lines.append(f"  expected: {show(g.expected, width)}")
-            lines.append(f"  actual: {show(g.actuals[0], width)}")
-        lines += changes(found, limit=limit, width=width) + _note(g)
+            lines.append(f"  expected: {show(g.expected, width, g.site.path)}")
+            lines.append(f"  actual: {show(g.actuals[0], width, g.site.path)}")
+        lines += changes(found, limit=limit, width=width, path=g.site.path) + _note(g)
     elif g.status == "missing":
-        lines += [f"  actual: {show(g.actuals[0], width)}", *_note(g)]
+        lines += [f"  actual: {show(g.actuals[0], width, g.site.path)}", *_note(g)]
     else:
         lines.append(f"  {g.detail}")
     return lines + flaky_lines(g.volatile, limit)

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import dataclasses
 import os
+import subprocess
 from collections import defaultdict
 from collections.abc import Generator, Iterable, Sequence
 from contextlib import contextmanager
@@ -11,8 +13,11 @@ from xpt import stored
 from xpt.atomic import replace
 from xpt.flaky import accept_reason
 from xpt.group import Group
+from xpt.languages import edit
+from xpt.languages.table import Language, for_path
+from xpt.outcome import Outcome, Rewrite
 from xpt.record import state_directory
-from xpt.rewrite import Outcome, rewrite
+from xpt.rewrite import rewrite
 from xpt.site import CallSite, Unlocatable
 from xpt.suspect import suspect
 
@@ -119,6 +124,8 @@ def _accept_stored(root: Path, path: str, group: Group, dry_run: bool) -> tuple[
             replace(file, new)
     except OSError as error:
         return Outcome(group, "skipped", f"{path} could not be written: {error.strerror}."), False
+    except UnicodeEncodeError as error:
+        return Outcome(group, "skipped", f"{path} cannot hold the text: {error.reason}."), False
     return Outcome(group, "accepted", ""), True
 
 
@@ -137,7 +144,12 @@ def _accept_file(
         data = file.read_bytes()
     except OSError as error:
         return skipped(f"{path} could not be read: {error.strerror}.")
-    planned = rewrite(path, data, groups, force=force)
+    language = for_path(path)
+    if language is None:
+        planned = rewrite(path, data, groups, force=force)
+    else:
+        planned = edit.rewrite(path, data, groups, language, force=force)
+        planned = _formatted(planned, data, language)
     if planned.data == data:
         return _FileResult(planned.outcomes, False)
     if dry_run:
@@ -147,6 +159,28 @@ def _accept_file(
     except OSError as error:
         return skipped(f"{path} could not be written: {error.strerror}. It was left unchanged.")
     return _FileResult(planned.outcomes, True)
+
+
+def _formatted(planned: Rewrite, before: bytes, language: Language) -> Rewrite:
+    """The planned file as the language's formatter leaves it, when it was formatted before.
+    Formatters write Unix line ends, so a file with Windows ones gets them back."""
+    if planned.data == before or not language.formatter:
+        return planned
+    old = before.replace(b"\r\n", b"\n")
+    if _format(old, language) != old:
+        return planned
+    new = _format(planned.data.replace(b"\r\n", b"\n"), language)
+    if new is None:
+        return planned
+    return dataclasses.replace(planned, data=new.replace(b"\n", b"\r\n") if old != before else new)
+
+
+def _format(data: bytes, language: Language) -> bytes | None:
+    try:
+        done = subprocess.run(language.formatter, input=data, capture_output=True, check=False)
+    except OSError:
+        return None
+    return done.stdout if done.returncode == 0 else None
 
 
 @contextmanager

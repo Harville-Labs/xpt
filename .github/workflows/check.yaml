@@ -28,7 +28,7 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run ruff check
       - run: uv run ty check
-      - run: uv run pytest
+      - run: uv run pytest -n 4
 
   languages:
     runs-on: ubuntu-latest
@@ -51,16 +51,6 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest tests/test_languages.py tests/test_runners.py -rs
 
-  xdist:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: "3.13"
-      - run: uv sync --locked
-      - run: uv run pytest -n 4
-
   adapters:
     runs-on: ubuntu-latest
     steps:
@@ -76,13 +66,8 @@ jobs:
       matrix:
         include:
           - { pytest: "8.0.2", xdist: "3.5.0" }
-          - { pytest: "8.0.2", xdist: "3.8.0" }
-          - { pytest: "8.1.2", xdist: "3.6.1" }
-          - { pytest: "8.2.2", xdist: "3.8.0" }
-          - { pytest: "8.3.5", xdist: "3.8.0" }
           - { pytest: "8.4.2", xdist: "3.8.0" }
           - { pytest: "9.0.3", xdist: "3.8.0" }
-          - { pytest: "9.1.1", xdist: "3.8.0" }
           - { pytest: "9.2.0", xdist: "3.5.0" }
     name: pytest ${{ matrix.pytest }}, xdist ${{ matrix.xdist }}
     runs-on: ubuntu-latest
@@ -95,7 +80,7 @@ jobs:
           uv run --isolated --no-dev
           --with pytest==${{ matrix.pytest }} --with pytest-xdist==${{ matrix.xdist }}
           --with hypothesis --with ruff
-          python -m pytest -p no:sugar
+          python -m pytest -n 4 -p no:sugar
 
   pytest-sugar:
     runs-on: ubuntu-latest

@@ -124,7 +124,7 @@ If the report can't install or render, or pytest is older than 8.0, the run prin
 | | Supported |
 |---|---|
 | Python | 3.11 and later |
-| pytest | 8.0 to 9.2, tested on every minor release |
+| pytest | 8.0 to 9.2, tested on 8.0, 8.4, 9.0 and 9.2 |
 | pytest-xdist | 3.5 to 3.8. The controller prints one report. |
 | unittest | `expect` works without the plugin |
 

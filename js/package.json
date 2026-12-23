@@ -26,7 +26,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "check": "tsc --noEmit && vitest run",
+    "test": "vitest run",
     "prepack": "bun run build"
   },
   "devDependencies": {

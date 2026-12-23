@@ -17,7 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: Harville-Labs/xfmt@v0.2.0
+      - uses: astral-sh/setup-uv@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - uses: Harville-Labs/xfmt@v0.3.0
 
   check:
     strategy:
@@ -31,7 +37,6 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked
-      - run: uv run ty check
       - run: uv run pytest -n 4
 
   languages:
@@ -46,11 +51,11 @@ jobs:
         with:
           go-version: stable
           cache: false
-      - run: bun install --frozen-lockfile && bun run check && bun run build
+      - run: bun install --frozen-lockfile && bun run test && bun run build
         working-directory: js
-      - run: go vet ./... && go test ./...
+      - run: go test ./...
         working-directory: go
-      - run: cargo clippy --all-targets -- -D warnings && cargo test
+      - run: cargo test
         working-directory: rust
       - run: uv sync --locked
       - run: uv run pytest tests/test_languages.py tests/test_runners.py -rs

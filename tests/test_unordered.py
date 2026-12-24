@@ -37,6 +37,14 @@ def test_items_match_within_the_tolerance():
     expect([2.0004, 1.0], [1.0, 2.0], unordered=True, atol=1e-3)
 
 
+def test_items_outside_the_tolerance_do_not_match():
+    assert failure([2.5, 1.0], [1.0, 2.0], unordered=True, atol=1e-3) == textwrap.dedent("""\
+        expect() mismatch (atol=0.001, unordered):
+          value: removed 2.0
+          value: added 2.5
+          2 changed, 1 unchanged""")
+
+
 def test_without_unordered_a_reordered_list_still_fails():
     failure([2, 1], [1, 2])
 

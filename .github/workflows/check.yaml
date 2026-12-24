@@ -57,8 +57,9 @@ jobs:
         working-directory: go
       - run: cargo test
         working-directory: rust
+      - run: rustup component add llvm-tools
       - run: uv sync --locked
-      - run: uv run pytest tests/test_languages.py tests/test_runners.py tests/test_mutate_languages.py -rs
+      - run: uv run pytest tests/test_languages.py tests/test_runners.py tests/test_mutate_languages.py tests/test_reach.py tests/test_reach_cli.py tests/test_measure.py -rs
 
   adapters:
     runs-on: ubuntu-latest

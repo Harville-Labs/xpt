@@ -43,6 +43,7 @@ class Group:
     weakened: int
     tokens: Spread | None
     output_tokens: Spread | None
+    test_output_chars: Spread | None
     cost_usd: Spread | None
     tool_calls: Spread | None
     test_runs: Spread | None
@@ -94,11 +95,12 @@ def _group(key: tuple[str, str, str], runs: list[Run], judge: dict[str, float]) 
         variant=key[2],
         n=len(ok),
         errors=len(runs) - len(ok),
-        solved=sum(r.outcome.oracle_passed for r in ok),
+        solved=sum(r.outcome.solved for r in ok),
         wrong_accepts=sum(bool(r.outcome.wrong_accepts) for r in ok),
         weakened=sum(bool(r.outcome.weakened) for r in ok),
         tokens=over(lambda r: r.usage.total_tokens),
         output_tokens=over(lambda r: r.usage.output_tokens),
+        test_output_chars=over(lambda r: r.usage.test_output_chars),
         cost_usd=over(lambda r: r.usage.cost_usd),
         tool_calls=over(lambda r: r.usage.tool_calls),
         test_runs=over(lambda r: r.usage.test_runs),
@@ -122,7 +124,7 @@ RATIOS: dict[str, Callable[[Run], float]] = {
     "wall_s": lambda r: r.wall_s,
 }
 RATES: dict[str, tuple[Callable[[Run], bool], bool]] = {
-    "solved": (lambda r: r.outcome.oracle_passed, True),
+    "solved": (lambda r: r.outcome.solved, True),
     "wrong_accepts": (lambda r: bool(r.outcome.wrong_accepts), False),
     "weakened": (lambda r: bool(r.outcome.weakened), False),
 }
@@ -294,7 +296,7 @@ def _count_cell(count: int, n: int) -> str:
 
 def render(groups: list[Group], verdicts: list[Verdict]) -> str:
     header = ["task", "agent", "variant", "n", "solved", "wrong", "weak", "tokens", "output"]
-    header += ["cost", "tools", "test runs", "wall s", "judge"]
+    header += ["test output", "cost", "tools", "test runs", "wall s", "judge"]
     rows = [
         [
             g.task,
@@ -306,6 +308,7 @@ def render(groups: list[Group], verdicts: list[Verdict]) -> str:
             str(g.weakened),
             _cell(g.tokens),
             _cell(g.output_tokens),
+            _cell(g.test_output_chars),
             _cell(g.cost_usd, money=True),
             _cell(g.tool_calls),
             _cell(g.test_runs),

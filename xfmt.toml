@@ -3,8 +3,8 @@ exclude = ["docs/prototypes/"]
 
 [[allow]]
 rule = "copied-code"
-paths = ["/bench/tasks/*/solution/"]
-reason = "A solution is the project of its benchmark task with the bugs fixed, so all other code is the same."
+paths = ["/bench/tasks/*/solution/", "/bench/tasks/*/wrong/"]
+reason = "A solution, or a wrong fix, is the project of its benchmark task with bugs fixed, so all other code is the same."
 
 [[allow]]
 rule = "scattered-environment"

@@ -7,6 +7,13 @@ from pathlib import Path
 from xpt_bench.catalog import AgentSpec
 
 PYTEST = re.compile(r"\bpytest\b")
+TEST_REPORT = re.compile(
+    r"\d+ (?:passed|failed|errors?)\b.* in [\d.]+s"
+    r"|^=+ (?:test session starts|FAILURES|ERRORS) =+$"
+    r"|^[.FEsxX]+ +\[ *\d+%\]$"
+    r"|^FAILED \S+::",
+    re.MULTILINE,
+)
 CLAUDE_ALLOWED = [
     "Bash(uv run:*)",
     "Bash(uv sync:*)",
@@ -23,6 +30,12 @@ CODEX_TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call", "web_se
 
 
 @dataclass(frozen=True)
+class RunnerOutput:
+    command: str
+    chars: int
+
+
+@dataclass(frozen=True)
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
@@ -34,6 +47,13 @@ class Usage:
     test_runs: int = 0
     is_error: bool = False
     final_message: str = ""
+    test_outputs: tuple[RunnerOutput, ...] | None = None
+
+    @property
+    def test_output_chars(self) -> int | None:
+        if self.test_outputs is None:
+            return None
+        return sum(output.chars for output in self.test_outputs)
 
     @property
     def total_tokens(self) -> int:
@@ -70,22 +90,42 @@ def _events(lines: Iterable[str]) -> Iterable[dict]:
             yield event
 
 
+def _runner_output(command_text: str, output: str) -> tuple[RunnerOutput, ...]:
+    if not TEST_REPORT.search(output):
+        return ()
+    return (RunnerOutput(command_text, len(output)),)
+
+
+def _result_text(content: str | list[dict]) -> str:
+    if isinstance(content, str):
+        return content
+    return "".join(part.get("text", "") for part in content)
+
+
 def parse_claude(lines: Iterable[str]) -> Usage:
     tool_ids: set[str] = set()
+    commands: dict[str, str] = {}
+    outputs: tuple[RunnerOutput, ...] = ()
     tests = 0
     result: dict = {}
     for event in _events(lines):
         if event.get("type") == "result":
             result = event
-        if event.get("type") != "assistant":
+        if event.get("type") not in ("assistant", "user"):
             continue
         for block in event.get("message", {}).get("content", []):
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_result" and block.get("tool_use_id") in commands:
+                ran = commands.pop(block["tool_use_id"])
+                outputs += _runner_output(ran, _result_text(block.get("content") or ""))
             if block.get("type") != "tool_use" or block.get("id") in tool_ids:
                 continue
             tool_ids.add(block.get("id", f"anon-{len(tool_ids)}"))
             command_text = str(block.get("input", {}).get("command", ""))
-            if block.get("name") == "Bash" and PYTEST.search(command_text):
-                tests += 1
+            if block.get("name") == "Bash":
+                commands[block.get("id", "")] = command_text
+                tests += bool(PYTEST.search(command_text))
     models = result.get("modelUsage") or {}
     if models:
         totals = {
@@ -116,11 +156,13 @@ def parse_claude(lines: Iterable[str]) -> Usage:
         test_runs=tests,
         is_error=bool(result.get("is_error", not result)),
         final_message=str(result.get("result", "")),
+        test_outputs=outputs,
     )
 
 
 def parse_codex(lines: Iterable[str]) -> Usage:
     input_tokens = output = cached = cache_write = tools = tests = 0
+    outputs: tuple[RunnerOutput, ...] = ()
     failed = False
     completed = False
     final = ""
@@ -139,8 +181,10 @@ def parse_codex(lines: Iterable[str]) -> Usage:
             item = event.get("item", {})
             if item.get("type") in CODEX_TOOL_ITEMS:
                 tools += 1
-            if item.get("type") == "command_execution" and PYTEST.search(item.get("command", "")):
-                tests += 1
+            if item.get("type") == "command_execution":
+                command_text = item.get("command", "")
+                tests += bool(PYTEST.search(command_text))
+                outputs += _runner_output(command_text, item.get("aggregated_output") or "")
             if item.get("type") == "agent_message":
                 final = item.get("text", "")
     return Usage(
@@ -152,6 +196,7 @@ def parse_codex(lines: Iterable[str]) -> Usage:
         test_runs=tests,
         is_error=failed or not completed,
         final_message=final,
+        test_outputs=outputs,
     )
 
 

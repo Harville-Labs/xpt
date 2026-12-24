@@ -3,7 +3,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from xpt_bench.agents import Usage
+from xpt_bench.agents import RunnerOutput, Usage
 from xpt_bench.evaluate import Outcome
 
 RUNS_FILE = "runs.jsonl"
@@ -28,9 +28,12 @@ class Run:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Run":
+        usage = dict(data.get("usage", {}))
+        if (outputs := usage.get("test_outputs")) is not None:
+            usage["test_outputs"] = tuple(RunnerOutput(**output) for output in outputs)
         return cls(
             **{k: v for k, v in data.items() if k not in ("usage", "outcome")},
-            usage=Usage(**data.get("usage", {})),
+            usage=Usage(**usage),
             outcome=Outcome(**data.get("outcome", {})),
         )
 

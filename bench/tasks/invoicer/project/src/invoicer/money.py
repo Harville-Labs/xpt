@@ -1,0 +1,27 @@
+from collections.abc import Sequence
+from decimal import Decimal
+from math import floor
+
+
+def to_cents(amount: Decimal) -> int:
+    return floor(amount + Decimal("0.5"))
+
+
+def percent_of(cents: int, percent: Decimal) -> int:
+    return to_cents(Decimal(cents) * percent / 100)
+
+
+def share_of(cents: int, part: int, whole: int) -> int:
+    return to_cents(Decimal(cents) * part / whole)
+
+
+def spread(total: int, weights: Sequence[int]) -> list[int]:
+    whole = sum(weights)
+    if whole == 0:
+        return [0 for _ in weights]
+    shares = [total * weight // whole for weight in weights]
+    left = total - sum(shares)
+    order = sorted(range(len(weights)), key=lambda i: -weights[i])
+    for i in order[:left]:
+        shares[i] += 1
+    return shares

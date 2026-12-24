@@ -43,7 +43,8 @@ def split(project: Project, sources: Sources, paths: Iterable[str]) -> Split:
             continue
         if _covers(project, path):
             return Split(everything=f"{path} changed, and no import shows which tests read it")
-        if named := sources.configured(_first_apart(project, path)):
+        outside = not _inside(path, project.suite.directory)
+        if named := sources.configured(_first_apart(project, path), outside=outside):
             return Split(everything=f"{path} changed, and {named} names its directory")
     for path in seen:
         names = {PurePosixPath(path).name}

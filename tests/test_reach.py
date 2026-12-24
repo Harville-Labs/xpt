@@ -168,3 +168,14 @@ def test_prose_above_a_project_reaches_only_the_tests_that_name_it(tmp_path: Pat
     commit(tmp_path)
     write_files(tmp_path, {"README.md": "# c\n"})
     assert changed(tmp_path) == {"web": {"web/readme.test.ts"}}
+
+
+@needs["bun"]
+@pytest.mark.parametrize(("named", "everything"), [("../shared/a.css", True), ("shared", False)])
+def test_configuration_reaches_a_directory_beside_the_project_only_by_going_up(
+    tmp_path: Path, named: str, everything: bool
+):
+    config = {"web/bunfig.toml": f'x = "{named}"\n', "shared/a.css": "a {}\n"}
+    repository(tmp_path, BUN, config)
+    write_files(tmp_path, {"shared/a.css": "b {}\n"})
+    assert isinstance(changed(tmp_path)["web"], str) is everything

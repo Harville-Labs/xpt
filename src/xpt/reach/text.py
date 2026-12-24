@@ -127,11 +127,11 @@ class Sources:
             inside = re.compile(rf"[\"'`/]{word}[\"'`/]")
             yield from ((path, name) for path, text in self.texts.items() if inside.search(text))
 
-    def configured(self, name: str) -> str | None:
-        """The configuration file that names `name`, such as a relative dependency."""
-        inside = re.compile(
-            rf"(?:^|[\s\"'/=:(\[,]){re.escape(name)}(?:$|[\s\"'/,)\]])", re.MULTILINE
-        )
+    def configured(self, name: str, *, outside: bool) -> str | None:
+        """The configuration file that names `name`, such as a relative dependency. A name
+        `outside` the project is only reached by going up first, as in `../name`."""
+        before = r"\.\./(?:[^\s\"']*/)?" if outside else r"(?:^|[\s\"'/=:(\[,])"
+        inside = re.compile(rf"{before}{re.escape(name)}(?:$|[\s\"'/,)\]])", re.MULTILINE)
         return next((p for p, text in self.configuration.items() if inside.search(text)), None)
 
 

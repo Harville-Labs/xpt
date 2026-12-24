@@ -44,13 +44,14 @@ xpt accept a81f       # write the actual value into the test source
 xpt accept --all      # every acceptable call site that was not rejected
 xpt reject a81f       # the actual value is a bug; stop offering it for acceptance
 xpt flaky             # values that change between runs with no source change
-xpt coverage -- pytest  # changed lines no test ran, grouped by function
+xpt coverage          # changed lines no test ran, grouped by function
+xpt test --affected   # only the tests the changed code can reach
 xpt mutate            # breaks in changed lines that no test noticed
 xpt runs              # recorded runs, newest first
 xpt clean             # delete .xpt/
 ```
 
-`xpt test` runs every project's tests in a repository, with pytest, Vitest, `bun test`, `go test`, and `cargo test`, and reports their failed calls together. The other commands then work the same for each language. See [TypeScript, Go, and Rust](https://harville-labs.github.io/xpt/languages/).
+`xpt test` runs every project's tests in a repository, with pytest, Vitest, `bun test`, `go test`, and `cargo test`, and reports their failed calls together. The other commands then work the same for each language, and `xpt coverage` and `xpt affected` give one report for all of them. See [TypeScript, Go, and Rust](https://harville-labs.github.io/xpt/languages/).
 
 `xpt mutate` checks that the tests would catch a bug. It breaks each changed line in a temporary copy, runs the tests that reach it, and lists the breaks no test noticed with the case to add. See [Finding weak tests](https://harville-labs.github.io/xpt/mutate/).
 

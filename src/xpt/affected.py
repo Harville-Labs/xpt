@@ -18,8 +18,8 @@ import json
 import re
 import shutil
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path, PurePosixPath
 
@@ -72,6 +72,16 @@ class Affected:
     since: str | None
     tests: tuple[Pick, ...] = ()
     everything: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Elsewhere:
+    """What the changed files the map can't cover mean for a project that shares its repository
+    with others: why every test has to run, or the project's files that can reach one of them,
+    each with the reason to show."""
+
+    everything: str | None = None
+    reaching: Mapping[str, str] = field(default_factory=dict)
 
 
 def digest(data: bytes) -> str:
@@ -166,9 +176,12 @@ def _strings(data: object, name: str) -> list[str]:
     return [str(p) for p in data]
 
 
-def affected(root: Path, since: str | None = None) -> Affected:
-    """The tests that ran code changed since `since`, by default the map's commit. Raises
-    RecordError for a malformed map."""
+def affected(
+    root: Path, since: str | None = None, elsewhere: Callable[[str], Elsewhere] | None = None
+) -> Affected:
+    """The tests that ran code changed since `since`, by default the map's commit. A changed
+    file that is not Python runs every test, unless `elsewhere`, called with the ref the diff is
+    against, says what such files mean. Raises RecordError for a malformed map."""
     found = load(root)
     if found is None:
         return Affected(None, everything=NO_MAP)
@@ -179,9 +192,69 @@ def affected(root: Path, since: str | None = None) -> Affected:
     try:
         diff = changes.changes(root, base)
         changed = changes.paths(root, base)
-        return _select(root, found, base, label, diff.hunks, changed)
+        others = None if elsewhere is None else elsewhere(base)
+        if others is not None and others.everything is not None:
+            return Affected(label, everything=others.everything)
+        if others is not None:
+            changed = [p for p in changed if p.endswith(".py")]
+        result = _select(root, found, base, label, diff.hunks, changed)
+        return result if others is None else _join(result, running(root, others.reaching))
     except GitError as error:
         return Affected(None, everything=str(error))
+
+
+def _join(one: Affected, other: Affected) -> Affected:
+    everything = one.everything or other.everything
+    if everything is not None:
+        return Affected(one.since, everything=everything)
+    whole = {p.test for p in (*one.tests, *other.tests) if "::" not in p.test}
+    picks = {p.test: p for p in (*other.tests, *one.tests) if _home(p.test) not in whole}
+    picks |= {p.test: p for p in (*other.tests, *one.tests) if p.test in whole}
+    return Affected(one.since, tuple(p for _, p in sorted(picks.items())))
+
+
+def running(root: Path, files: Mapping[str, str]) -> Affected:
+    """The tests that ran a line of `files`, each with the reason given for its file."""
+    found = load(root)
+    if found is None:
+        return Affected(None, everything=NO_MAP)
+    picks: dict[str, str] = {}
+    for path, reason in files.items():
+        if PurePosixPath(path).name in CONFIGURATION:
+            return Affected(None, everything=reason)
+        tests = [t for t, ran in found.tests.items() if path in ran]
+        if path in found.files and not tests:
+            return Affected(None, everything=f"{reason}, and it runs only at import")
+        for test in tests:
+            if (root / _home(test)).is_file():
+                picks.setdefault(test, reason)
+    return Affected(None, tuple(Pick(t, r) for t, r in sorted(picks.items())))
+
+
+def reaching(root: Path, path: str, line: int) -> Affected:
+    """The tests that ran `line` of `path`, or its function when no test shows the line itself,
+    as in the middle of a statement. Import-time code counts as run by every test of the file."""
+    found = load(root)
+    if found is None:
+        return Affected(None, everything=NO_MAP)
+    if found.files.get(path) != _file_digest(root / path):
+        return Affected(
+            None, everything=f"map is stale: {path} changed; rebuild it with pytest --xpt-map"
+        )
+    tree = changes.parse_source(root / path)
+    around = [] if tree is None else _around(tree, line)
+    if not around:
+        return running(root, {path: f"ran {path}, whose line {line} runs at import"})
+    start, end, name = max(around)
+    exact = [t for t, ran in found.tests.items() if line in ran.get(path, ())]
+    body = frozenset(range(start, end + 1))
+    tests = exact or [t for t, ran in found.tests.items() if body & ran.get(path, frozenset())]
+    return Affected(None, tuple(Pick(t, f"ran {path}:{name}") for t in sorted(tests)))
+
+
+def _around(tree: ast.Module, line: int) -> list[tuple[int, int, str]]:
+    found = _functions(tree).items()
+    return [(start, end, name) for name, (start, end) in found if start <= line <= end]
 
 
 def _select(
@@ -329,14 +402,11 @@ def _changed_functions(
             continue
         if tree is None:
             return None
-        functions = _functions(tree)
         for n in code:
-            around = [
-                (start, name) for name, (start, end) in functions.items() if start <= n <= end
-            ]
+            around = _around(tree, n)
             if not around:
                 return None
-            name = max(around)[1]
+            name = max(around)[2]
             if name not in names:
                 names.append(name)
     return names

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Protocol
@@ -11,6 +11,7 @@ from typing import Literal, Protocol
 from xpt.mutation.mutant import Mutant, MutateError
 from xpt.mutation.process import Finished, run
 from xpt.mutation.project import environment
+from xpt.reach.model import Selection
 
 Outcome = Literal["caught", "survived", "stopped", "invalid"]
 """`stopped` is a break that made the tests run without end. `invalid` doesn't compile."""
@@ -71,13 +72,15 @@ def tail(output: str) -> str:
 
 @dataclass(slots=True)
 class WholeSuite:
-    """A runner that says nothing about which test ran which line, so every break runs all of
-    the project's tests, up to the first failure."""
+    """A runner that says nothing about which test ran which line. A break runs the tests that
+    `reach` finds in the project's dependency graph, or without it all of them, up to the first
+    failure."""
 
     runner: str
     name: str
     command: tuple[str, ...]
     directory: Path
+    reach: Callable[[str, int], Selection] | None = None
     _normal: Finished | None = field(default=None)
 
     def prepare(self, mutants: Sequence[Mutant]) -> None:
@@ -94,15 +97,39 @@ class WholeSuite:
                 f"flaky. Fix them first.\n{tail(again.output)}"
             )
         self._normal = max(first, again, key=lambda f: f.seconds)
+        if not all(self._run(c).code == 0 for c in self._parts(mutants)):
+            self.reach = None
+
+    def _parts(self, mutants: Sequence[Mutant]) -> list[tuple[str, ...]]:
+        """The commands that run less than the whole suite for some break. One that fails with
+        no break, such as a Cargo package that needs a feature another one turns on, would seem
+        to catch every break."""
+        chosen = [c for m in mutants if (c := self._chosen(m)) is not None]
+        commands = dict.fromkeys(part.command for c in chosen for part in c.commands)
+        return [c for c in commands if c != self.command]
 
     def tests(self, mutant: Mutant) -> tuple[str, ...] | None:
-        return None
+        chosen = self._chosen(mutant)
+        if chosen is None or chosen.everything is not None:
+            return None
+        return tuple(p.test for p in chosen.tests)
+
+    def _chosen(self, mutant: Mutant) -> Selection | None:
+        return None if self.reach is None else self.reach(mutant.path, mutant.line)
 
     def attempt(self, mutant: Mutant) -> Outcome:
+        chosen = self._chosen(mutant)
+        commands = [self.command] if chosen is None else [c.command for c in chosen.commands]
+        for command in commands:
+            if (outcome := self._try(command)) != "survived":
+                return outcome
+        return "survived"
+
+    def _try(self, command: Sequence[str]) -> Outcome:
         assert self._normal is not None
-        command = [a for a in self.command if a != "--no-fail-fast"]
+        kept = [a for a in command if a != "--no-fail-fast"]
         done = self._run(
-            (*command, *_STOPS_EARLY.get(self.runner, ())),
+            (*kept, *_STOPS_EARLY.get(self.runner, ())),
             timeout=limit(self._normal.seconds),
             memory=memory_limit(self._normal.memory),
         )

@@ -21,8 +21,6 @@ import json
 import os
 import secrets
 import sqlite3
-import subprocess
-import sys
 import tempfile
 import types
 from collections.abc import Iterable, Mapping, Sequence
@@ -32,9 +30,11 @@ from typing import Literal
 
 from xpt import sources
 from xpt.changes import Changes, function_at
-from xpt.environment import COVERAGE, inherited
+from xpt.environment import COVERAGE
+from xpt.measure.model import MeasureError, stream
 from xpt.record import SCHEMA_VERSION, json_object, line_numbers, versioned
 from xpt.report import MAX_CHANGES, MAX_CHARS, cut
+from xpt.runners import Suite
 from xpt.value import Json
 
 Source = Literal["xpt", "coverage.py"]
@@ -63,7 +63,8 @@ class ChangedFile:
     lines: frozenset[int]
     bodies: frozenset[int]
     text: tuple[str, ...]
-    tree: ast.Module
+    names: Mapping[int, str | None]
+    """The function around each of `lines`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,8 +79,19 @@ class Function:
 
 
 @dataclass(frozen=True, slots=True)
+class SuiteRun:
+    """One project that ran for `xpt coverage` without a command. `code` is its runner's exit
+    code, None when `problem` kept its lines from being measured."""
+
+    suite: Suite
+    code: int | None
+    problem: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Coverage:
-    """What `xpt coverage` reports. `tests` is pytest's exit code, None when no tests ran.
+    """What `xpt coverage` reports. `tests` is pytest's exit code, None when no tests ran, and
+    with `suites` the first one that is not 0.
     `stale` lists changed files edited after the coverage data was written, `unmeasured` the
     changed files the coverage data does not cover; both are left out of `functions`."""
 
@@ -89,6 +101,7 @@ class Coverage:
     tests: int | None = None
     stale: tuple[str, ...] = ()
     unmeasured: tuple[str, ...] = ()
+    suites: tuple[SuiteRun, ...] = ()
 
     @property
     def changed(self) -> int:
@@ -115,7 +128,8 @@ def changed_files(root: Path, diff: Changes) -> list[ChangedFile]:
             continue
         lines, bodies = executable(code)
         if mine := frozenset(changed & lines):
-            found.append(ChangedFile(path, mine, bodies, tuple(text.split("\n")), tree))
+            names = {n: function_at(tree, n) for n in mine}
+            found.append(ChangedFile(path, mine, bodies, tuple(text.split("\n")), names))
     return found
 
 
@@ -143,6 +157,7 @@ def report(
     *,
     tests: int | None = None,
     stale: Iterable[str] = (),
+    suites: Iterable[SuiteRun] = (),
 ) -> Coverage:
     left_out = frozenset(stale)
     unmeasured = []
@@ -158,7 +173,7 @@ def report(
             ran |= f.bodies
         grouped: dict[str | None, list[int]] = {}
         for line in sorted(f.lines):
-            grouped.setdefault(function_at(f.tree, line), []).append(line)
+            grouped.setdefault(f.names[line], []).append(line)
         for name, changed in grouped.items():
             missed = tuple(n for n in changed if n not in ran)
             text = {n: f.text[n - 1] for n in missed if n <= len(f.text)}
@@ -170,6 +185,7 @@ def report(
         tests,
         tuple(sorted(left_out - set(unmeasured))),
         tuple(unmeasured),
+        tuple(suites),
     )
 
 
@@ -226,23 +242,15 @@ def _strings(value: object, name: str) -> list[str]:
     return [str(v) for v in value]
 
 
-def run(command: Sequence[str], root: Path) -> tuple[int, Executed]:
-    """Run `command` from `root` with the session traced, its output on stderr. Returns its
-    exit code and the lines it ran."""
-    with tempfile.TemporaryDirectory(prefix="xpt-coverage-") as directory:
-        env = inherited(**{COVERAGE: directory})
+def run(command: Sequence[str], root: Path, directory: Path | None = None) -> tuple[int, Executed]:
+    """Run `command` from `directory`, by default `root`, with the session traced and its output
+    on stderr. Returns its exit code and the lines it ran."""
+    with tempfile.TemporaryDirectory(prefix="xpt-coverage-") as traced:
         try:
-            child = subprocess.Popen(
-                list(command), cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-            )
-        except OSError as error:
-            raise CoverageError(f"can't run {command[0]}: {error.strerror or error}.") from None
-        assert child.stdout is not None
-        for line in child.stdout:
-            sys.stderr.write(line.decode("utf-8", "replace"))
-            sys.stderr.flush()
-        code = child.wait()
-        executed = load(Path(directory), root)
+            code = stream(command, directory or root, {COVERAGE: traced})
+        except MeasureError as error:
+            raise CoverageError(f"{error}.") from None
+        executed = load(Path(traced), root)
     if executed is None:
         raise CoverageError(
             f"{command[0]} exited {code} and traced no lines. xpt coverage needs pytest with "
@@ -324,15 +332,31 @@ def lines(c: Coverage, *, full: bool = False) -> list[str]:
         out.append(f"changed since the coverage data, left out: {', '.join(c.stale)}")
     if c.unmeasured:
         out.append(f"not in the coverage data, left out: {', '.join(c.unmeasured)}")
-    if c.tests == 1:
+    out += [line for run in c.suites if (line := _suite_line(run))]
+    if c.suites:
+        pass
+    elif c.tests == 1:
         out.append("pytest exited 1: tests failed, and a failing test may stop before its lines.")
     elif c.tests:
         out.append(f"pytest exited {c.tests}.")
     return [*out, _summary(c)]
 
 
+def _suite_line(run: SuiteRun) -> str | None:
+    name = run.suite.title
+    if run.problem is not None:
+        return f"{name} was not measured: {run.problem}."
+    if run.code:
+        return (
+            f"{name} exited {run.code}: tests failed, and a failing test may stop before its lines."
+        )
+    return None
+
+
 def _summary(c: Coverage) -> str:
     since = f"(since {c.since})"
+    if not c.changed and any(run.problem for run in c.suites):
+        return f"No changed line was measured {since}."
     if not c.changed:
         return f"No changed lines with code {since}."
     if not c.not_run:
@@ -366,4 +390,14 @@ def to_json(c: Coverage) -> dict[str, Json]:
         ],
         "stale": list(c.stale),
         "unmeasured": list(c.unmeasured),
+        "suites": [
+            {
+                "runner": run.suite.runner,
+                "directory": run.suite.directory,
+                "command": list(run.suite.command),
+                "code": run.code,
+                "problem": run.problem,
+            }
+            for run in c.suites
+        ],
     }

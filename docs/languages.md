@@ -30,6 +30,49 @@ Under `xpt test`, a failed call is recorded and its test runs on, so one run rep
 
 An accepted value is printed at the indentation of the call. Go files that were formatted stay formatted. So do files in every language if the project uses [xfmt](https://harville-labs.github.io/xfmt/): xpt runs it on them when there is an `xfmt.toml` and `xfmt` is on the `PATH`. With another formatter, run it after accepting.
 
+## Changed lines no test ran
+
+`xpt coverage` runs the tests of each project that has changed lines, with the coverage tool the project already has, and prints one report in the same form for every language:
+
+| Runner | Lines come from | Needs |
+|---|---|---|
+| pytest | xpt's own tracing | xpt installed in the project |
+| Vitest | `@vitest/coverage-v8` or `@vitest/coverage-istanbul` | One of the two installed |
+| `bun test` | `bun test --coverage` | Nothing more |
+| `go test` | `go test -coverprofile` over every package of the module | Nothing more |
+| `cargo test` | `rustc -C instrument-coverage` for the workspace's own crates, built in `target/xpt-coverage` | `rustup component add llvm-tools` |
+
+When a project lacks its tool, one line names it and how to install it, and the other projects are still reported. xpt adds nothing to the project. Test files are left out for TypeScript and Go. Rust's documentation tests count.
+
+## Tests a change can reach
+
+`xpt affected` lists the tests that can fail because of the code changed since the branch left the default branch, and `xpt test --affected` runs them:
+
+```text
+$ xpt affected
+go svc: 2 packages reach the code changed since main:
+  ./cart   reaches svc/price/price.go, which changed
+  ./price  reaches svc/price/price.go, which changed
+vitest web: nothing reaches the code changed since main.
+Next: xpt test --affected
+```
+
+| Runner | Chosen by | Read from |
+|---|---|---|
+| pytest | Test | The lines each test ran, recorded by `pytest --xpt-map` |
+| Vitest, `bun test` | Test file | The imports in the source |
+| `go test` | Package | `go list` |
+| `cargo test` | Package, or one test target when only files in `tests/` changed | `cargo metadata` |
+
+Only pytest needs a recording. The others read the dependency graph from the source as it is now, so there is nothing to build first and nothing goes stale. They choose more tests than fail, and would rather run one too many than miss one:
+
+- A test that starts a process, other than a known tool such as `git`, or that lists directories is always chosen. It can run or read any file in the repository.
+- A test file with an import xpt can't follow, such as `import(name)` or `import.meta.glob`, is always chosen. xpt follows relative imports, `paths` in `tsconfig.json`, and packages of the same workspace.
+- A changed file that no graph covers runs every test of its project: a fixture, a lockfile, `go.mod`, `Cargo.toml`, `package.json`, configuration, or a source file that no test imports. In a directory above projects, it runs every test of each, except for prose such as `README.md`, which reaches only the files that name it.
+- A change in one project reaches another only through a file that names it in a string, starts processes, or lists directories. A test that talks to another project's running server without naming its files isn't seen.
+
+A TypeScript test that imports an `index.ts` that exports everything reaches everything, and a Cargo workspace with one package always runs that package. Split either to get a smaller choice. `cargo test -p` builds a package with only the features that the chosen packages ask for, so a package that relies on another one to turn a feature on can fail to build on its own.
+
 ## TypeScript
 
 The npm package `@harville-labs/xpt` is not published yet.

@@ -26,8 +26,12 @@ from xpt.changes import GitError, changes
 from xpt.environment import inherited
 from xpt.group import Group, group, missing, pick
 from xpt.languages.table import for_path
+from xpt.measure import select as measure
 from xpt.mutation import engine
 from xpt.mutation import show as mutation_show
+from xpt.reach import report as reach_report
+from xpt.reach.model import Selection
+from xpt.reach.select import Reach
 from xpt.record import DIRECTORY, latest_run, load_run, run_ids
 from xpt.site import CallSite, SiteKey, short_ids
 from xpt.value import Json
@@ -155,18 +159,48 @@ def accept_command(args: argparse.Namespace, root: Path) -> Output:
     )
 
 
+def _paths(root: Path, given: Sequence[Path]) -> list[Path]:
+    under = [(root / p).resolve() for p in given or ["."]]
+    if missing_paths := [str(p) for p in under if not p.is_dir()]:
+        raise UsageError(f"{', '.join(missing_paths)} is not a directory.")
+    return under
+
+
 def test_command(args: argparse.Namespace, root: Path) -> Output:
     root = root.resolve()
+    if args.affected:
+        return _test_affected(args, root)
+    if args.since is not None:
+        raise UsageError("--since chooses the tests to run only with --affected.")
     if args.argv:
         chosen = [runners.Suite("command", ".", tuple(args.argv))]
     else:
-        under = [(root / p).resolve() for p in args.paths or ["."]]
-        if missing_paths := [str(p) for p in under if not p.is_dir()]:
-            raise UsageError(f"{', '.join(missing_paths)} is not a directory.")
-        try:
-            chosen = runners.suites(root, under)
-        except runners.ProjectError as error:
-            raise UsageError(str(error)) from None
+        chosen = _reach(root, _paths(root, args.paths)).suites
+    return _tested(root, chosen)
+
+
+def _test_affected(args: argparse.Namespace, root: Path) -> Output:
+    if args.argv:
+        raise UsageError("--affected chooses the tests itself, so give no command.")
+    found = _reach(root, _paths(root, args.paths)).changed(args.since)
+    lines = reach_report.lines(found)
+    data = {"affected": reach_report.to_json(found)}
+    chosen = [c for s in found for c in s.commands]
+    if not chosen:
+        empty: dict[str, Json] = {"run": None, "suites": [], "groups": []}
+        return Output(0, [*lines, "Nothing to run."], empty | data)
+    tested = _tested(root, chosen)
+    return Output(tested.code, [*lines, *tested.lines], tested.data | data)
+
+
+def _reach(root: Path, under: Sequence[Path]) -> Reach:
+    try:
+        return Reach.of(root, under)
+    except runners.ProjectError as error:
+        raise UsageError(str(error)) from None
+
+
+def _tested(root: Path, chosen: Sequence[runners.Suite]) -> Output:
     id, done = runners.run(
         root, chosen, lambda s: print(f"Running {s.runner} in {s.directory}", file=sys.stderr)
     )
@@ -273,13 +307,11 @@ def coverage_command(args: argparse.Namespace, root: Path) -> Output:
         raise UsageError(
             "--from-coverage reads coverage.py's data and runs nothing, so give no command."
         )
-    if args.from_coverage is None and not command:
-        raise UsageError(
-            "xpt coverage needs a pytest command, as in xpt coverage -- pytest, "
-            "or --from-coverage to read coverage.py's .coverage file."
-        )
     root = root.resolve()
     try:
+        if args.from_coverage is None and not command:
+            found = measure.coverage(root, _reach(root, [root]).suites, args.since)
+            return _coverage(found, full=args.full)
         diff = changes(root, args.since)
     except GitError as error:
         raise UsageError(
@@ -299,8 +331,13 @@ def coverage_command(args: argparse.Namespace, root: Path) -> Output:
         executed = uncovered.read_coverage_py(data, root)
         stale = uncovered.edited_after(root, files, data.stat().st_mtime)
     found = uncovered.report(files, executed, diff.since, source, tests=tests, stale=stale)
-    code = 1 if found.not_run or tests else 0
-    return Output(code, uncovered.lines(found, full=args.full), uncovered.to_json(found))
+    return _coverage(found, full=args.full)
+
+
+def _coverage(found: uncovered.Coverage, *, full: bool) -> Output:
+    unmeasured = any(s.problem for s in found.suites)
+    code = 1 if found.not_run or found.tests or unmeasured else 0
+    return Output(code, uncovered.lines(found, full=full), uncovered.to_json(found))
 
 
 def mutate_command(args: argparse.Namespace, root: Path) -> Output:
@@ -321,13 +358,32 @@ def mutate_command(args: argparse.Namespace, root: Path) -> Output:
     return Output(code, mutation_show.lines(result), mutation_show.to_json(result))
 
 
+def affected_projects(root: Path, since: str | None) -> tuple[Selection, ...] | None:
+    """What the changes reach in each project, None when pytest's map alone answers."""
+    try:
+        reach = Reach.of(root)
+    except runners.ProjectError:
+        return None
+    return None if reach.only_pytest else reach.changed(since)
+
+
 def affected_command(args: argparse.Namespace, root: Path) -> Output:
+    projects = affected_projects(root, args.since)
+    if projects is not None:
+        shown = reach_report.lines(projects)
+        if any(s.commands for s in projects):
+            shown.append(" ".join(["Next: xpt test --affected", *_since(args.since)]))
+        return Output(0, shown, reach_report.to_json(projects))
     result = affected.affected(root, args.since)
     data = affected.to_json(result)
     lines = affected.lines(result)
     if result.everything is None and result.tests:
         lines.append("Next: xpt affected -- pytest")
     return Output(0, lines, data)
+
+
+def _since(ref: str | None) -> list[str]:
+    return [] if ref is None else ["--since", ref]
 
 
 def command_argv(argv: Sequence[str]) -> list[str]:

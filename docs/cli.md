@@ -23,6 +23,8 @@ Run the tests of every pytest, Vitest, Bun, Go, and Cargo project under the root
 
 `xpt test -- COMMAND [ARG ...]` runs one command instead, for another runner or for extra arguments.
 
+`xpt test --affected [--since REF]` runs only the tests that code changed since `REF` can reach, by default the branch's base. It prints what it chose in each project first, and `Nothing to run.` when that is nothing. See [Tests a change can reach](languages.md#tests-a-change-can-reach).
+
 A runner that fails for another reason has the last 200 lines of its output printed. It exits `1` when a runner fails or a call did.
 
 ### `xpt failures`
@@ -185,7 +187,9 @@ Asserts that are not an `==` comparison are left alone without a report. A file 
 
 ### `xpt affected [-- COMMAND [ARG ...]]`
 
-List the tests that ran the code changed since `--since`, each with its reason, or run them. It reads the map that `pytest --xpt-map` builds from a full run in `.xpt/map.json`, and intersects it with `git diff`.
+List the tests that ran the code changed since `--since`, each with its reason, or run them. In a repository with other projects than one pytest project at the root, it reports each project, and `xpt test --affected` runs what it chose. See [Tests a change can reach](languages.md#tests-a-change-can-reach). The rest of this section is about pytest.
+
+It reads the map that `pytest --xpt-map` builds from a full run in `.xpt/map.json`, and intersects it with `git diff`.
 
 ```text
 $ pytest --xpt-map            # once, and again after a large change
@@ -288,11 +292,12 @@ The first line is the package and its installed version, from `importlib.metadat
 ### `xpt coverage`
 
 ```text
+xpt coverage [--since REF] [--full]
 xpt coverage [--since REF] [--full] -- PYTEST [ARG ...]
 xpt coverage [--since REF] [--full] --from-coverage [PATH]
 ```
 
-Run a pytest command and list the changed lines no test ran, grouped by function, with the source of each:
+Run the tests and list the changed lines none of them ran, grouped by function, with the source of each. Without a command it runs every project that has changed lines, in [any language](languages.md#changed-lines-no-test-ran). With a pytest command it runs that:
 
 ```text
 $ xpt coverage -- pytest
@@ -306,6 +311,7 @@ src/app/load.py read_rows: 2 of 9 changed lines not run
 - Only lines that hold code count, so blank lines, comments, and `else:` never show. When no changed line holds code, it says `No changed lines with code (since main).` and runs nothing.
 - The command runs from the root, with its output on stderr. Give the whole pytest command, such as `xpt coverage -- uv run pytest -n 4`. The xpt plugin traces every project line the session runs, in every xdist worker, through `XPT_COVERAGE`. It needs no recording under `.xpt/`, but the plugin must load, so `PYTEST_DISABLE_PLUGIN_AUTOLOAD` must be unset. A command that traces no lines is a usage error.
 - When every changed line ran, it prints `All changed lines ran: 9 lines (since main).`
+- Without a command, a project whose coverage tool is missing is named with the command that installs it, its files are left out, and the exit code is `1`.
 - When pytest exits nonzero, a line says so, and the exit code is `1`, because a failing test may stop before lines it would have run.
 - Lines run by other processes the tests start are not counted. Branches that were never taken are not reported yet.
 - On Python 3.11 tracing uses `sys.settrace`, so it can't run beside coverage.py or a debugger, and it slows in-process tests down. On 3.12 and later it costs one callback per line for the session.
@@ -364,7 +370,7 @@ Run a command and record the values at one line of a Python file in every Python
 | Code | Meaning |
 |---|---|
 | `0` | The command did what it was asked, or there was nothing to do. `xpt affected -- COMMAND` exits with the command's code instead. |
-| `1` | `failures` found failures, `flaky` found flaky call sites, `coverage` found changed lines no test ran or pytest failed, `mutate` found a break no test noticed, a line no test runs, or a flaky test, `accept` or `reject` left a requested call site stale, skipped, or suspect, the tests that `accept --verify` reran failed, an `init` check found a problem, or `env` found a problem or no module `NAME`. |
+| `1` | `failures` found failures, `flaky` found flaky call sites, `coverage` found changed lines no test ran, a project it couldn't measure, or failing tests, `mutate` found a break no test noticed, a line no test runs, or a flaky test, `accept` or `reject` left a requested call site stale, skipped, or suspect, the tests that `accept --verify` reran failed, an `init` check found a problem, or `env` found a problem or no module `NAME`. |
 | `2` | A usage error, such as `xpt run` without a command, an `xpt probe` line that can never run, an unknown id or run, no recorded run, a malformed record, a held `.xpt/accept.lock`, a `convert` path that is missing or outside the root, an `api` target that is not installed or not found, unpaired markers in `AGENTS.md`, a malformed `.mcp.json` with `init --mcp`, or `coverage` outside a git repository, with a command that traced no lines, or with a file that is not coverage.py data, or `mutate` outside a git repository or with tests that fail or are flaky without a break. The error is one line on stderr that says what to do next, and nothing is written. |
 | `130` | `mutate` was interrupted. It prints what it found until then. |
 

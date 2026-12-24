@@ -1,4 +1,4 @@
-"""The project's changed Python lines against a git ref, read from `git diff`, and the function
+"""The project's changed lines, by default the Python ones, against a git ref, read from `git diff`, and the function
 each change sits in. git is optional: without it, or outside a repository, `changes` raises
 GitError with a one-line reason."""
 
@@ -68,10 +68,7 @@ def changes(root: Path, since: str | None = None, files: Sequence[str] = ("*.py"
     Raises GitError when git is not installed, `root` is not in a repository, or the ref is
     unknown.
     """
-    if since is not None and since.startswith("-"):
-        raise GitError(f"{since!r} is not a git ref.")
-    _git(root, "rev-parse", "--show-toplevel", reason="not a git repository")
-    base, label = _base(root, since)
+    base, label = _checked_base(root, since)
     diff = _git(
         root,
         "-c",
@@ -195,13 +192,24 @@ def parse(diff: str) -> list[Hunk]:
     return hunks
 
 
-def paths(root: Path, since: str) -> list[str]:
-    """Every file under `root` that differs from `since`, of any type: changed, added, deleted,
-    or untracked. Renames count as a deletion and an addition. Raises GitError."""
-    if since.startswith("-"):
+def label(root: Path, since: str | None) -> str:
+    """The ref a diff against `since` is shown as, such as `main` when it is None. Raises
+    GitError."""
+    return _checked_base(root, since)[1]
+
+
+def _checked_base(root: Path, since: str | None) -> tuple[str, str]:
+    if since is not None and since.startswith("-"):
         raise GitError(f"{since!r} is not a git ref.")
     _git(root, "rev-parse", "--show-toplevel", reason="not a git repository")
-    base, label = _base(root, since)
+    return _base(root, since)
+
+
+def paths(root: Path, since: str | None) -> list[str]:
+    """Every file under `root` that differs from `since`, or by default from the base `changes`
+    uses, of any type: changed, added, deleted, or untracked. Renames count as a deletion and an
+    addition. Raises GitError."""
+    base, label = _checked_base(root, since)
     changed = _git(
         root,
         "-c",
@@ -233,6 +241,17 @@ def files(root: Path, patterns: Sequence[str]) -> list[str]:
         reason="not a git repository",
     )
     return sorted({p for p in listed.split("\0") if p and (root / p).is_file()})
+
+
+def outside(root: Path, since: str | None) -> list[str]:
+    """The files of the repository that `paths` leaves out because they are not under `root`.
+    Raises GitError."""
+    top = Path(_git(root, "rev-parse", "--show-toplevel", reason="not a git repository").strip())
+    prefix = _git(root, "rev-parse", "--show-prefix", reason="").strip()
+    if not prefix:
+        return []
+    base, _ = _checked_base(root, since)
+    return [p for p in paths(top, base) if not p.startswith(prefix)]
 
 
 def blob(root: Path, since: str, path: str) -> bytes | None:

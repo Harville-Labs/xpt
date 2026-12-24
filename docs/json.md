@@ -336,15 +336,17 @@ A skip's `line` is `null` when the whole file was skipped.
     }
   ],
   "stale": [],
-  "unmeasured": []
+  "unmeasured": [],
+  "suites": []
 }
 ```
 
 - `source` is `xpt` when xpt ran the command and traced it, `coverage.py` with `--from-coverage`.
-- `tests` is pytest's exit code, null when nothing ran, with `--from-coverage` or when no changed line holds code.
+- `tests` is pytest's exit code, or without a command the exit code of a project whose tests failed, null when nothing ran, with `--from-coverage` or when no changed line holds code.
 - `changed` and `not_run` count lines over every function. A function's `changed` lists its changed lines that hold code. `not_run` gives each one that did not run with its source line, uncut.
 - `function` is the qualified name of the innermost function or class, null at module level.
-- `stale` lists changed files edited after coverage.py's data file was written, and `unmeasured` changed files that data does not cover. Both are left out of `functions` and are empty without `--from-coverage`.
+- `stale` lists changed files edited after coverage.py's data file was written, and `unmeasured` changed files that data does not cover. Both are left out of `functions`. Without a command, `unmeasured` holds the changed files that no project's tool covered.
+- `suites` holds, without a command, one entry per project that ran: `runner`, `directory`, `command`, its exit `code`, and `problem`, which is null or says why the project was not measured. `code` is then null.
 
 ## Mutate
 
@@ -393,7 +395,7 @@ A skip's `line` is `null` when the whole file was skipped.
 
 - `made` is the number of breaks. Each one is `caught`, `stopped` because the tests ran without end, `survived`, `invalid` because it didn't compile, in `unreached`, or counted in `left_out` because the time was up.
 - `kind` is `comparison`, `logic`, `condition`, `return`, `call`, `raise`, `constant`, or `math`. `after` is `(removed)` for a statement that was taken out of TypeScript, Go, or Rust, and `pass` in Python. Code over several lines shows its first line and `...`.
-- `tests` lists every test that ran, uncut. Outside Python it names the suite, as in `all go tests in svc`. `function` is always null there.
+- `tests` lists every test that ran, uncut. Outside Python it lists the chosen test files, packages, or targets, or names the suite when all of it ran, as in `all go tests in svc`. `function` is always null there.
 - `unreached` lists breaks on lines no test runs, `untested` the files with no test runner, and `unstable` the tests that caught a break and then failed without one.
 - `since` is null with `--all`, or when every path has line numbers.
 
@@ -417,7 +419,24 @@ A skip's `line` is `null` when the whole file was skipped.
 
 - `all` is true when every test has to run, and `reason` says why, as `no map of the tests; build it with pytest --xpt-map`. `tests` is then empty.
 - `since` is the ref diffed against, null when there was no diff.
-- Each `id` is a pytest node id or a whole test file, and can be passed to pytest as it is. `tests` is empty when no test ran the changed code.
+- With other projects than one pytest project at the root, `all` is true when at least one project has to run in full, each test also has its project's `directory`, and `suites` gives every project on its own:
+
+```json
+{
+  "runner": "go",
+  "directory": "svc",
+  "level": "package",
+  "since": "main",
+  "all": false,
+  "reason": null,
+  "tests": [{"id": "./price", "reason": "reaches svc/price/price.go, which changed"}],
+  "commands": [["go", "test", "-count=1", "./price"]]
+}
+```
+
+- `level` is `test`, `file`, `target`, or `package`. `commands` runs the selection from `directory`, and is empty when there is nothing to run.
+- `xpt test --affected --json` returns the object of `xpt test` with this one under `affected`. `run` is null when nothing had to run.
+- For pytest, each `id` is a pytest node id or a whole test file, and can be passed to pytest as it is. `tests` is empty when no test ran the changed code.
 
 ## Test
 

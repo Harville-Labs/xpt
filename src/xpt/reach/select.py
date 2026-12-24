@@ -57,14 +57,25 @@ class Reach:
         root = root.resolve()
         return cls(root, tuple(runners.suites(root, under or [root])))
 
+    @property
+    def only_pytest(self) -> bool:
+        """Whether one pytest project at the root is all there is, so its map alone answers."""
+        return [(s.runner, s.directory) for s in self.suites] == [("pytest", ".")]
+
     def changed(self, since: str | None = None) -> tuple[Selection, ...]:
         """The tests that can fail because of the changes since `since`, for each project. The
         default is the branch's base, and for pytest the commit its map was built at."""
         try:
             label = changes.label(self.root, since)
             paths = changes.paths(self.root, since)
+            outside = changes.outside(self.root, since)
         except changes.GitError as error:
             return tuple(every(s, LEVELS[s.runner], str(error)) for s in self.suites)
+        if outside:
+            reason = (
+                f"{outside[0]} changed outside this directory; run xpt from the repository root"
+            )
+            return tuple(every(s, LEVELS[s.runner], reason, label) for s in self.suites)
         return tuple(
             self._pytest(s, since) if s.runner == "pytest" else self._graphed(s, paths, label)
             for s in self.suites

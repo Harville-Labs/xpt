@@ -243,6 +243,17 @@ def files(root: Path, patterns: Sequence[str]) -> list[str]:
     return sorted({p for p in listed.split("\0") if p and (root / p).is_file()})
 
 
+def outside(root: Path, since: str | None) -> list[str]:
+    """The files of the repository that `paths` leaves out because they are not under `root`.
+    Raises GitError."""
+    top = Path(_git(root, "rev-parse", "--show-toplevel", reason="not a git repository").strip())
+    prefix = _git(root, "rev-parse", "--show-prefix", reason="").strip()
+    if not prefix:
+        return []
+    base, _ = _checked_base(root, since)
+    return [p for p in paths(top, base) if not p.startswith(prefix)]
+
+
 def blob(root: Path, since: str, path: str) -> bytes | None:
     """The bytes of `path`, relative to `root`, at the commit `since`, None when it has no such
     file. Raises GitError when git can't run."""

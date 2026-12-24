@@ -17,6 +17,7 @@ from xpt.commands import (
     UsageError,
     accept_command,
     affected_command,
+    affected_projects,
     api_command,
     clean,
     command_argv,
@@ -34,6 +35,7 @@ from xpt.commands import (
 )
 from xpt.mutation.engine import BUDGET
 from xpt.mutation.mutant import MutateError
+from xpt.reach.model import Selection
 from xpt.record import SCHEMA_VERSION, RecordError
 
 
@@ -43,7 +45,11 @@ def _affected_run(args: argparse.Namespace, command: list[str]) -> int:
     if args.json:
         raise UsageError("--json prints the selection; drop it to run the tests.")
     root: Path = args.root
-    result = affected.affected(root, args.since)
+    projects = affected_projects(root, args.since)
+    if projects is None:
+        result = affected.affected(root, args.since)
+    else:
+        result = _pytest_selection(projects)
     lines = affected.lines(result)
     tests = [p.test for p in result.tests]
     if result.everything is None and not tests:
@@ -58,6 +64,16 @@ def _affected_run(args: argparse.Namespace, command: list[str]) -> int:
         return subprocess.run([*command, *tests], cwd=root, check=False).returncode
     except OSError as error:
         raise UsageError(f"can't run {command[0]}: {error.strerror or error}") from None
+
+
+def _pytest_selection(projects: Sequence[Selection]) -> affected.Affected:
+    for s in projects:
+        if (s.suite.runner, s.suite.directory) == ("pytest", "."):
+            return affected.Affected(s.since, s.tests, s.everything)
+    raise UsageError(
+        "a command gets pytest ids, and the root holds no pytest project. "
+        "Run xpt test --affected to run the tests of every project."
+    )
 
 
 class _Parser(argparse.ArgumentParser):
@@ -99,8 +115,13 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = add("test", test_command, "run every project's tests, in any language, and report once")
     sub.usage = (
-        "xpt test [--json] [--root ROOT] [path ...] | xpt test [--json] -- command [arg ...]"
+        "xpt test [--json] [--root ROOT] [--affected [--since REF]] [path ...] "
+        "| xpt test [--json] -- command [arg ...]"
     )
+    sub.add_argument(
+        "--affected", action="store_true", help="only the tests the changed code can reach"
+    )
+    sub.add_argument("--since", metavar="REF", help="with --affected, the git ref to diff against")
     sub.add_argument("paths", nargs="*", type=Path, metavar="path", help="only projects in these")
     add("failures", failures, "list the failed call sites of a run, with their diffs", picked)
     sub = add("show", show, "show one call site", picked, since)

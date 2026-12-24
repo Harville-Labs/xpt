@@ -100,3 +100,12 @@ def test_a_change_in_one_project_reaches_another_only_through_files_that_name_it
     commit(tmp_path)
     edit(tmp_path, "web/lib/ship.ts", "6", "7")
     assert changed(tmp_path) == {"web": {"web/ship.test.ts"}, "svc": {"./ship"}}
+
+
+@needs["bun"]
+def test_a_change_above_the_root_runs_every_test(tmp_path: Path):
+    repository(tmp_path, BUN)
+    write_files(tmp_path, {"bun.lock": "{}"})
+    assert changed(tmp_path / "web") == {
+        ".": "bun.lock changed outside this directory; run xpt from the repository root"
+    }

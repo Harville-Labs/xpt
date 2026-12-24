@@ -15,6 +15,7 @@ nav = [
     { "TypeScript, Go, and Rust" = "languages.md" },
     { "Tracebacks outside pytest" = "traceback.md" },
     { "Probing a line" = "probe.md" },
+    { "Finding weak tests" = "mutate.md" },
     { "Coding agents" = "agents.md" },
     { "MCP server" = "mcp.md" },
   ] },

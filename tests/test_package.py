@@ -10,6 +10,7 @@ TYPE_ONLY = {"_typeshed"}
 ALLOWED = {
     "pytest_plugin.py": {"pytest", "_pytest"},
     "terminal.py": {"pytest", "_pytest"},
+    "mutation/plugin/_xpt_mutate.py": {"pytest"},
     "startup/sitecustomize.py": {"sitecustomize"},
 }
 

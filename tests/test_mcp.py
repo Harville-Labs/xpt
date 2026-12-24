@@ -139,6 +139,7 @@ def test_tools_list_gives_each_tool_a_json_schema(session: Session):
         "xpt_accept",
         "xpt_failures",
         "xpt_flaky",
+        "xpt_mutate",
         "xpt_reject",
         "xpt_runs",
         "xpt_show",

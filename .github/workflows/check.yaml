@@ -58,7 +58,7 @@ jobs:
       - run: cargo test
         working-directory: rust
       - run: uv sync --locked
-      - run: uv run pytest tests/test_languages.py tests/test_runners.py -rs
+      - run: uv run pytest tests/test_languages.py tests/test_runners.py tests/test_mutate_languages.py -rs
 
   adapters:
     runs-on: ubuntu-latest

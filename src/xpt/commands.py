@@ -26,6 +26,8 @@ from xpt.changes import GitError, changes
 from xpt.environment import inherited
 from xpt.group import Group, group, missing, pick
 from xpt.languages.table import for_path
+from xpt.mutation import engine
+from xpt.mutation import show as mutation_show
 from xpt.record import DIRECTORY, latest_run, load_run, run_ids
 from xpt.site import CallSite, SiteKey, short_ids
 from xpt.value import Json
@@ -299,6 +301,24 @@ def coverage_command(args: argparse.Namespace, root: Path) -> Output:
     found = uncovered.report(files, executed, diff.since, source, tests=tests, stale=stale)
     code = 1 if found.not_run or tests else 0
     return Output(code, uncovered.lines(found, full=args.full), uncovered.to_json(found))
+
+
+def mutate_command(args: argparse.Namespace, root: Path) -> Output:
+    budget = engine.BUDGET if args.budget is None else args.budget
+    if budget <= 0:
+        raise UsageError("--budget must be a number of seconds above 0.")
+    result = engine.mutate(
+        root,
+        args.paths,
+        since=args.since,
+        everything=args.all,
+        budget=budget,
+        command=args.argv,
+        say=engine.progress,
+    )
+    missed = result.survivors or result.unreached or result.unstable
+    code = 130 if result.interrupted else 1 if missed else 0
+    return Output(code, mutation_show.lines(result), mutation_show.to_json(result))
 
 
 def affected_command(args: argparse.Namespace, root: Path) -> Output:

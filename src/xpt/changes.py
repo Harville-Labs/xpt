@@ -60,9 +60,10 @@ class Changes:
     hunks: tuple[Hunk, ...]
 
 
-def changes(root: Path, since: str | None = None) -> Changes:
-    """Every changed `.py` line under `root`, staged, unstaged, and untracked, against
-    `since`, or by default the merge base of HEAD with the default branch, or HEAD.
+def changes(root: Path, since: str | None = None, files: Sequence[str] = ("*.py",)) -> Changes:
+    """Every changed line under `root` of the files the git patterns `files` match, by default
+    Python, staged, unstaged, and untracked, against `since`, or by default the merge base of
+    HEAD with the default branch, or HEAD.
 
     Raises GitError when git is not installed, `root` is not in a repository, or the ref is
     unknown.
@@ -84,11 +85,11 @@ def changes(root: Path, since: str | None = None) -> Changes:
         "--relative",
         base,
         "--",
-        "*.py",
+        *files,
         reason=f"git diff {label} failed",
     )
     untracked = _git(
-        root, "ls-files", "--others", "--exclude-standard", "-z", "--", "*.py", reason=""
+        root, "ls-files", "--others", "--exclude-standard", "-z", "--", *files, reason=""
     )
     hunks = parse(diff) + _untracked(root, [p for p in untracked.split("\0") if p])
     return Changes(label, tuple(sorted(hunks, key=lambda h: (h.path, h.start))))
@@ -215,6 +216,23 @@ def paths(root: Path, since: str) -> list[str]:
     )
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z", reason="")
     return sorted({p for p in (changed + untracked).split("\0") if p})
+
+
+def files(root: Path, patterns: Sequence[str]) -> list[str]:
+    """Every file under `root` that git tracks or would, and the git patterns match. Raises
+    GitError."""
+    listed = _git(
+        root,
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        *patterns,
+        reason="not a git repository",
+    )
+    return sorted({p for p in listed.split("\0") if p and (root / p).is_file()})
 
 
 def blob(root: Path, since: str, path: str) -> bytes | None:

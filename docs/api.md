@@ -33,6 +33,12 @@ for outcome in result.outcomes:
 | `load_rejections(root)` | The recorded rejections, as a frozenset of `Rejection`. |
 | `mark(groups, rejections)` | The groups with `rejected` set. Pure. |
 
+## Finding weak tests
+
+| Function | Returns |
+|---|---|
+| `mutate(root, paths=(), *, since=None, everything=False, budget=30.0, command=(), say=...)` | What [`xpt mutate`](mutate.md) finds, as a `Mutation`. Raises `MutateError` when the tests fail or are flaky without a break, or outside a git repository. `say` gets a line of progress before each long step. |
+
 ## Comparing
 
 | Function | Returns |
@@ -55,6 +61,9 @@ for outcome in result.outcomes:
 | `OutcomeStatus` | `"accepted"`, `"already_accepted"`, `"stale"`, `"skipped"`, `"suspect"`, `"large"` |
 | `RejectOutcome` | `group`, `status`, `reason` |
 | `RejectStatus` | `"rejected"`, `"already_rejected"`, `"skipped"` |
+| `Mutation` | `since`, `made`, `outcomes`, `survivors`, `unreached`, `left_out`, `untested`, `unstable`, `interrupted`, `files`, `budget`, `seconds` |
+| `Survivor` | `mutant`, `tests` |
+| `Mutant` | `path`, `line`, `function`, `kind`, `before`, `after`, `advice` |
 | `Value` | The recorded value tree. |
 
 Every type is a frozen dataclass or a `Literal`. `offered` is true when a group is acceptable and not rejected, which is what `xpt accept --all` selects.

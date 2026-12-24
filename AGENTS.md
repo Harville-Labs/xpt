@@ -15,6 +15,7 @@ uv sync --locked && uv run pytest
 ```
 src/xpt/          the package, and the xpt command for every language
 src/xpt/languages/  finds and rewrites calls in TypeScript, Go, and Rust source
+src/xpt/mutation/   breaks changed lines in a copy, for xpt mutate
 js/ go/ rust/     each language's library, which only compares and records
 tests/            pytest tests
 docs/             the published site: user guides and reference

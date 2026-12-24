@@ -26,11 +26,14 @@ from xpt.commands import (
     failures,
     flaky_command,
     init_command,
+    mutate_command,
     reject,
     runs,
     show,
     test_command,
 )
+from xpt.mutation.engine import BUDGET
+from xpt.mutation.mutant import MutateError
 from xpt.record import SCHEMA_VERSION, RecordError
 
 
@@ -195,6 +198,25 @@ def _parser() -> argparse.ArgumentParser:
         "instead of running a command",
     )
     sub.add_argument("argv", nargs=argparse.REMAINDER, metavar="command")
+    sub = add(
+        "mutate",
+        mutate_command,
+        "break each changed line in a copy, run its tests, and list the breaks no test noticed",
+        since,
+    )
+    sub.usage = (
+        "xpt mutate [--since REF | --all] [--budget SECONDS] [--json] [--root ROOT] "
+        "[path[:line] ...] [-- command [arg ...]]"
+    )
+    sub.add_argument("paths", nargs="*", metavar="path[:line]", help="only these files or lines")
+    sub.add_argument("--all", action="store_true", help="every line, changed or not")
+    sub.add_argument(
+        "--budget",
+        type=float,
+        default=BUDGET,
+        metavar="SECONDS",
+        help="how long to try breaks for, after one run of the tests (default: %(default)g)",
+    )
     sub = commands.add_parser("mcp", help="serve the review commands as MCP tools over stdio")
     sub.add_argument("--root", type=Path, default=Path(), help="the project root (default: .)")
     commands.add_parser(
@@ -218,12 +240,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if argv[:1] == ["probe"]:
         return probe.main(argv[1:])
     command: list[str] = []
-    if argv[:1] == ["test"] and "--" in argv:
+    if argv[:1] in (["test"], ["mutate"]) and "--" in argv:
         at = argv.index("--")
         argv, command = argv[:at], argv[at + 1 :]
     try:
         args = _parser().parse_args(argv)
-        if args.command == "test":
+        if args.command in ("test", "mutate"):
             args.argv = command
         if args.command == "run":
             return _run(args.argv, args.verbose)
@@ -242,6 +264,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         init.InitError,
         apiview.ApiError,
         uncovered.CoverageError,
+        MutateError,
     ) as error:
         print(f"xpt: error: {error}", file=sys.stderr)
         return 2

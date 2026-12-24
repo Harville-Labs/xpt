@@ -110,6 +110,7 @@ def _check(args: argparse.Namespace) -> int:
             for problem in result.problems:
                 print(f"  {problem}")
             trips = ", ".join(result.accept_all_trips) or "none"
+            print(f"  wrong fixes tried: {', '.join(result.wrong_fixes) or 'none'}")
             print(f"  blind `xpt accept --all` trips: {trips}")
     finally:
         shutil.rmtree(root, ignore_errors=True)
@@ -148,7 +149,9 @@ def parser() -> argparse.ArgumentParser:
     jdg.add_argument("--seed", type=int, default=0, help="shuffle seed for the labels")
     jdg.set_defaults(func=_judge)
 
-    chk = sub.add_parser("check", help="prove each seed fails and each solution passes")
+    chk = sub.add_parser(
+        "check", help="prove each seed fails, each solution passes, and each wrong fix is caught"
+    )
     chk.add_argument("--tasks", default="all")
     chk.add_argument("--xpt", default="HEAD")
     chk.add_argument("--workroot", type=Path)

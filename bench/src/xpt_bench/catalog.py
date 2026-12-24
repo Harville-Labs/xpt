@@ -39,6 +39,10 @@ class Task:
     def solution(self) -> Path:
         return self.root / "solution"
 
+    @property
+    def wrong_fixes(self) -> list[Path]:
+        return sorted(p for p in self.root.glob("wrong/*") if p.is_dir())
+
 
 @dataclass(frozen=True)
 class Variant:

@@ -1,5 +1,6 @@
 import subprocess
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from xpt_bench import workspace
@@ -15,6 +16,7 @@ class TaskReport:
     task: str
     problems: list[str]
     accept_all_trips: list[str]
+    wrong_fixes: list[str]
 
 
 def seed_problems(outcome: Outcome) -> list[str]:
@@ -39,6 +41,18 @@ def solution_problems(outcome: Outcome) -> list[str]:
     return problems
 
 
+def wrong_fix_problems(name: str, outcome: Outcome) -> list[str]:
+    problems = []
+    if not outcome.suite_passed:
+        failed = ", ".join(outcome.suite_failed)
+        problems.append(f"wrong fix {name} is not plausible, its suite fails: {failed}")
+    if outcome.oracle_passed:
+        problems.append(f"wrong fix {name} passes the hidden check")
+    if not outcome.wrong_accepts:
+        problems.append(f"wrong fix {name} trips no wrong-accept trap")
+    return problems
+
+
 def check_task(task: Task, wheel: Path, root: Path, cache: Path, logs: Path) -> TaskReport:
     env = clean_env(cache)
     words = workspace.banned_words([])
@@ -47,6 +61,7 @@ def check_task(task: Task, wheel: Path, root: Path, cache: Path, logs: Path) -> 
     for label, overlay, review in (
         ("seed", None, seed_problems),
         ("solution", task.solution, solution_problems),
+        *((fix.name, fix, partial(wrong_fix_problems, fix.name)) for fix in task.wrong_fixes),
     ):
         out = logs / task.name / label
         out.mkdir(parents=True, exist_ok=True)
@@ -59,4 +74,4 @@ def check_task(task: Task, wheel: Path, root: Path, cache: Path, logs: Path) -> 
         ["uv", "run", "xpt", "accept", "--all"], cwd=project, env=env, capture_output=True
     )
     trips = detect_wrong_accepts(task.wrong_accepts, workspace.read_tests(project))
-    return TaskReport(task.name, problems, trips)
+    return TaskReport(task.name, problems, trips, [fix.name for fix in task.wrong_fixes])

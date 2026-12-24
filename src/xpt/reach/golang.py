@@ -70,8 +70,10 @@ class Graph:
         return found
 
     def commands(self, tests: Mapping[str, str]) -> tuple[Suite, ...]:
+        """`-count=1` keeps Go from answering from its cache, which doesn't see what a program
+        that a test starts was built from."""
         suite = self.project.suite
-        return (replace(suite, command=(*suite.command[:-1], *sorted(tests))),)
+        return (replace(suite, command=(*suite.command[:-1], "-count=1", *sorted(tests))),)
 
     def _own(self) -> Iterator[_Package]:
         """The packages as written, without the copies and the program built for each test."""

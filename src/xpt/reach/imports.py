@@ -94,8 +94,9 @@ class Resolver:
             elif hit:
                 files.add(hit)
         for name in urls:
-            if isinstance(hit := self.resolve(path, name), str) and hit:
-                files.add(hit)
+            named = Path(os.path.normpath((self.root / path).parent / name))
+            if named.is_file() and named.is_relative_to(self.root):
+                files.add(named.relative_to(self.root).as_posix())
         return Imports(frozenset(files), frozenset(packages), unknown)
 
     def resolve(self, importer: str, name: str) -> str | _Package | None:
@@ -140,8 +141,12 @@ class Resolver:
         for above in self._up(directory):
             manifest = above / "package.json"
             if manifest.is_file():
-                named = _json(manifest).get("name")
-                if name.startswith("#") or named == package:
+                data = _json(manifest)
+                own = data.get("imports") if name.startswith("#") else None
+                target = own.get(name) if isinstance(own, dict) else None
+                if isinstance(target, str) and target.startswith("."):
+                    return self._file(above / target)
+                if name.startswith("#") or data.get("name") == package:
                     return _Package(self._relative(above))
             if (installed := above / "node_modules" / package).is_dir():
                 real = Path(os.path.realpath(installed))

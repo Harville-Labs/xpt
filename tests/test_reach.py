@@ -109,3 +109,50 @@ def test_a_change_above_the_root_runs_every_test(tmp_path: Path):
     assert changed(tmp_path / "web") == {
         ".": "bun.lock changed outside this directory; run xpt from the repository root"
     }
+
+
+@needs["bun"]
+def test_typescript_follows_a_package_of_the_same_workspace(tmp_path: Path):
+    files = {
+        "web/pkg/lib/package.json": '{"name": "@w/lib", "exports": "./src/lib.ts"}',
+        "web/pkg/lib/src/lib.ts": "export const lib = 1;\n",
+        "web/lib.test.ts": 'import { lib } from "@w/lib";\n',
+    }
+    repository(tmp_path, BUN, files)
+    (tmp_path / "web/node_modules/@w").mkdir(parents=True)
+    (tmp_path / "web/node_modules/@w/lib").symlink_to(tmp_path / "web/pkg/lib")
+    edit(tmp_path, "web/pkg/lib/src/lib.ts", "1", "2")
+    assert changed(tmp_path) == {"web": {"web/lib.test.ts"}}
+
+
+@needs["go"]
+def test_go_runs_a_test_that_starts_the_changed_program_without_the_cache(tmp_path: Path):
+    test = 'package e2e\n\nimport (\n\t"os/exec"\n\t"testing"\n)\n\nfunc TestE2E(t *testing.T) {\n\texec.Command("go", "run", "../cmd").Run()\n}\n'
+    repository(
+        tmp_path,
+        GO,
+        {"svc/cmd/main.go": "package main\n\nfunc main() {}\n", "svc/e2e/e2e_test.go": test},
+    )
+    edit(tmp_path, "svc/cmd/main.go", "main() {}", "main() { panic(1) }")
+    [selection] = Reach.of(tmp_path).changed()
+    assert [p.test for p in selection.tests] == ["./e2e"]
+    assert selection.commands[0].command == ("go", "test", "-count=1", "./e2e")
+
+
+@needs["cargo"]
+def test_rust_follows_renamed_and_build_dependencies(tmp_path: Path):
+    manifest = '[package]\nname = "{}"\nversion = "0.1.0"\nedition = "2021"\n[{}]\n{}\n'
+    files = {
+        "native/Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["price", "ship", "one", "two"]\n',
+        "native/one/Cargo.toml": manifest.format(
+            "one", "dependencies", 'cost = { path = "../ship", package = "ship" }'
+        ),
+        "native/one/src/lib.rs": "",
+        "native/two/Cargo.toml": manifest.format(
+            "two", "build-dependencies", 'one = { path = "../one" }'
+        ),
+        "native/two/src/lib.rs": "",
+    }
+    repository(tmp_path, RUST, files)
+    edit(tmp_path, "native/ship/src/lib.rs", "    5\n", "    6\n")
+    assert changed(tmp_path) == {"native": {"ship", "one", "two"}}

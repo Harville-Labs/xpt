@@ -60,6 +60,7 @@ STRONGER = {
     "go": ("fee_test.go", "Fee(20)", "Fee(10)"),
     "cargo": ("src/lib.rs", "super::fee(20)", "super::fee(10)"),
 }
+REACHED = {"bun": "fee.test.ts", "vitest": "fee.test.ts", "go": ".", "cargo": "shop"}
 
 
 @pytest.mark.parametrize("runner", ["bun", "vitest", "go", "cargo"])
@@ -80,7 +81,7 @@ def test_a_boundary_no_test_checks_is_listed_until_one_does(
     assert ran.code == 1, ran.err
     [survivor] = ran.json["survivors"]
     assert survivor["before"].replace("(", "").replace(")", "") == "if n < 10 {"
-    assert survivor["tests"] == [f"all {runner} tests"]
+    assert survivor["tests"] == [REACHED[runner]]
 
     name, weak, strong = STRONGER[runner]
     test = root / name
@@ -89,3 +90,26 @@ def test_a_boundary_no_test_checks_is_listed_until_one_does(
     assert (ran.code, ran.json["survivors"]) == (0, []), ran.out
     assert ran.json["caught"] >= 1
     assert sorted(p.name for p in root.iterdir() if p.name == "target") == []
+
+
+def test_a_break_runs_only_the_tests_that_import_its_file(
+    git_environment: None, bare_directory: Path, capsys: pytest.CaptureFixture[str]
+):
+    if shutil.which("bun") is None:
+        pytest.skip("needs bun")
+    ran_it = (
+        'import { appendFileSync } from "node:fs";\nappendFileSync(process.env.RAN_LOG!, "x");\n'
+    )
+    other = 'import { expect, test } from "bun:test";\ntest("other", () => expect(1).toBe(1));\n'
+    alone = "export function alone(n: number) {\n  return n > 3;\n}\n"
+    root = write_files(
+        bare_directory / "shop",
+        {**PROJECTS["bun"], "other.test.ts": ran_it + other, "alone.ts": alone},
+    )
+    git(root, "init", "-q")
+    log = bare_directory / "log"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("RAN_LOG", str(log))
+        ran = xpt(capsys, "mutate", "--root", str(root), "--json", "fee.ts")
+    assert ran.json["survived"] + ran.json["caught"] >= 2
+    assert log.read_text() == "xxx"

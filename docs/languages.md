@@ -71,7 +71,7 @@ Only pytest needs a recording. The others read the dependency graph from the sou
 - A changed file that no graph covers runs every test of its project: a fixture, a lockfile, `go.mod`, `Cargo.toml`, `package.json`, configuration, or a source file that no test imports. In a directory above projects, it runs every test of each.
 - A change in one project reaches another only through a file that names it in a string, starts processes, or lists directories. A test that talks to another project's running server without naming its files isn't seen.
 
-A TypeScript test that imports an `index.ts` that exports everything reaches everything, and a Cargo workspace with one package always runs that package. Split either to get a smaller choice.
+A TypeScript test that imports an `index.ts` that exports everything reaches everything, and a Cargo workspace with one package always runs that package. Split either to get a smaller choice. `cargo test -p` builds a package with only the features that the chosen packages ask for, so a package that relies on another one to turn a feature on can fail to build on its own.
 
 ## TypeScript
 

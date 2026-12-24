@@ -66,11 +66,11 @@ Some breaks change nothing a test could see, such as a condition that another li
 | Language | Which tests run for a break | Limits |
 |---|---|---|
 | Python | The tests that ran the line, the fastest first, up to the first failure | pytest with the xpt plugin. Lines that only a subprocess of a test runs count as not run by any test. |
-| TypeScript, JavaScript | The whole suite of the closest Vitest or `bun test` project | Code inside JSX is not broken. Types are not checked. |
-| Go | `go test ./...` in the closest module | Of the returned values, only errors, `true`, and `false` are broken. |
-| Rust | `cargo test` in the closest package or workspace | As for Go, with `return Err(...)`. Code in `#[cfg(test)]` is not broken. |
+| TypeScript, JavaScript | The test files that import the file, in the closest Vitest or `bun test` project | Code inside JSX is not broken. Types are not checked. |
+| Go | The packages whose tests build on the package, in the closest module | Of the returned values, only errors, `true`, and `false` are broken. |
+| Rust | The packages that depend on the package, in the closest workspace | As for Go, with `return Err(...)`. Code in `#[cfg(test)]` is not broken. |
 
-Outside Python, xpt can't tell which tests run a line. A listed break there may be on a line no test runs at all, and tests of another project or language that reach the code are not run. The breaks are found in the source text without types, so in Go and Rust some don't compile. Those are dropped, and the last line counts them.
+Outside Python, xpt chooses tests as [`xpt affected`](languages.md#tests-a-change-can-reach) does, so it can't tell which of them run a line. With a command of your own, it runs that for every break. A listed break there may be on a line no test runs at all, and tests of another project or language that reach the code are not run. The breaks are found in the source text without types, so in Go and Rust some don't compile. Those are dropped, and the last line counts them.
 
 ## When it stops
 

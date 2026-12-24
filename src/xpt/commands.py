@@ -26,9 +26,9 @@ from xpt.changes import GitError, changes
 from xpt.environment import inherited
 from xpt.group import Group, group, missing, pick
 from xpt.languages.table import for_path
+from xpt.measure import select as measure
 from xpt.mutation import engine
 from xpt.mutation import show as mutation_show
-from xpt.measure import select as measure
 from xpt.reach import report as reach_report
 from xpt.reach.model import Selection
 from xpt.reach.select import Reach

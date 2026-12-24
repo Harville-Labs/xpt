@@ -395,7 +395,7 @@ A skip's `line` is `null` when the whole file was skipped.
 
 - `made` is the number of breaks. Each one is `caught`, `stopped` because the tests ran without end, `survived`, `invalid` because it didn't compile, in `unreached`, or counted in `left_out` because the time was up.
 - `kind` is `comparison`, `logic`, `condition`, `return`, `call`, `raise`, `constant`, or `math`. `after` is `(removed)` for a statement that was taken out of TypeScript, Go, or Rust, and `pass` in Python. Code over several lines shows its first line and `...`.
-- `tests` lists every test that ran, uncut. Outside Python it names the suite, as in `all go tests in svc`. `function` is always null there.
+- `tests` lists every test that ran, uncut. Outside Python it lists the chosen test files, packages, or targets, or names the suite when all of it ran, as in `all go tests in svc`. `function` is always null there.
 - `unreached` lists breaks on lines no test runs, `untested` the files with no test runner, and `unstable` the tests that caught a break and then failed without one.
 - `since` is null with `--all`, or when every path has line numbers.
 

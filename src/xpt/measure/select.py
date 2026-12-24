@@ -11,9 +11,10 @@ from pathlib import Path, PurePosixPath
 
 from xpt import changes, uncovered
 from xpt.languages.functions import outline
-from xpt.languages.table import LANGUAGES, for_path
+from xpt.languages.table import for_path
 from xpt.measure import cargo, golang, typescript
 from xpt.measure.model import Changed, Job, Lines, Measured, MeasureError
+from xpt.mutation.select import PATTERNS
 from xpt.reach.split import owner
 from xpt.reach.text import BY_RUNNER, is_test
 from xpt.runners import Suite
@@ -25,7 +26,6 @@ _TOOLS: Mapping[str, Callable[[Job], Measured]] = {
     "cargo": cargo.measure,
 }
 _MEASURE_TESTS = frozenset({"cargo"})
-PATTERNS = ("*.py", *sorted(f"*{e}" for language in LANGUAGES for e in language.extensions))
 
 
 @dataclass

@@ -84,12 +84,13 @@ class Reach:
     def line(self, path: str, line: int) -> tuple[Selection, ...]:
         """The tests that can run `line` of `path`, a file relative to the root that has not
         changed since pytest's map was built."""
-        return tuple(
-            self._pytest_line(s, path, line)
-            if s.runner == "pytest"
-            else self._graphed(s, [path], None)
-            for s in self.suites
-        )
+        return tuple(self.line_in(s, path, line) for s in self.suites)
+
+    def line_in(self, suite: Suite, path: str, line: int) -> Selection:
+        """What `line` returns for one project."""
+        if suite.runner == "pytest":
+            return self._pytest_line(suite, path, line)
+        return self._graphed(suite, [path], None)
 
     def _graphed(self, suite: Suite, paths: Iterable[str], since: str | None) -> Selection:
         level = LEVELS[suite.runner]

@@ -12,6 +12,7 @@ import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path, PurePosixPath
 from types import FrameType
 
@@ -23,6 +24,7 @@ from xpt.mutation.project import Copy, copied
 from xpt.mutation.pytests import PytestSuite
 from xpt.mutation.select import Targets, targets
 from xpt.mutation.suite import Outcome, Suite, WholeSuite
+from xpt.reach.select import Reach
 
 BUDGET = 30.0
 _RUNNERS = {
@@ -186,7 +188,7 @@ def _suites(
             grouped[max(around, key=lambda s: len(PurePosixPath(s.directory).parts))].append(path)
         else:
             untested.append(path)
-    return [(_suite(copy, s, bool(command)), files) for s, files in grouped.items()], tuple(
+    return [(_suite(copy, s, found, bool(command)), files) for s, files in grouped.items()], tuple(
         untested
     )
 
@@ -199,12 +201,14 @@ def _asked(command: Sequence[str]) -> runners.Suite:
     return runners.Suite("vitest", ".", tuple(command))
 
 
-def _suite(copy: Copy, suite: runners.Suite, asked: bool) -> Suite:
+def _suite(copy: Copy, suite: runners.Suite, found: Sequence[runners.Suite], asked: bool) -> Suite:
     place = "" if suite.directory == "." else f" in {suite.directory}"
     name = f"{suite.runner} tests{place}"
     directory = copy.root / suite.directory
     if suite.runner != "pytest":
-        return WholeSuite(suite.runner, name, suite.command, directory)
+        reach = None if asked else Reach(copy.root, tuple(found))
+        lines = None if reach is None else partial(reach.line_in, suite)
+        return WholeSuite(suite.runner, name, suite.command, directory, lines)
     words = [Path(word).name for word in suite.command]
     arguments = suite.command[words.index("pytest") + 1 :] if asked else ()
     return PytestSuite(copy, name, directory, arguments)

@@ -160,7 +160,7 @@ def sweep(jobs: list[Job], sweep: Sweep, concurrency: int) -> list[Run]:
                 f.write(run.to_json() + "\n")
             runs.append(run)
             status = run.error or (
-                f"oracle {'pass' if run.outcome.oracle_passed else 'FAIL'}, "
+                f"{'solved' if run.outcome.solved else 'NOT solved'}, "
                 f"{run.usage.total_tokens} tokens, {run.wall_s}s"
             )
             print(f"[{done}/{len(jobs)}] {run.id}: {status}", flush=True)

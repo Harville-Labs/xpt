@@ -1,6 +1,7 @@
+import json
 from pathlib import Path
 
-from xpt_bench.agents import command, parse_output
+from xpt_bench.agents import RunnerOutput, command, parse_output
 from xpt_bench.catalog import AgentSpec
 
 SAMPLES = Path(__file__).parent / "samples"
@@ -69,3 +70,53 @@ def test_codex_command_writes_only_to_the_workdir_and_cache():
     assert cmd[cmd.index("--add-dir") + 1] == "/c"
     assert "-m" not in cmd
     assert cmd[-1] == "fix it"
+
+
+def test_test_output_counts_results_with_a_summary_line_and_names_their_command():
+    summary = "FAILED tests/test_a.py::test_a\n2 failed, 3 passed in 0.10s"
+    claude = [
+        {
+            "type": "assistant",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "a",
+                        "name": "Bash",
+                        "input": {"command": "uv run pytest"},
+                    },
+                    {
+                        "type": "tool_use",
+                        "id": "b",
+                        "name": "Bash",
+                        "input": {"command": "git status"},
+                    },
+                ]
+            },
+        },
+        {
+            "type": "user",
+            "message": {
+                "content": [
+                    {"type": "tool_result", "tool_use_id": "a", "content": summary},
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "b",
+                        "content": [{"type": "text", "text": "x"}],
+                    },
+                ]
+            },
+        },
+    ]
+    codex = [{
+        "type": "item.completed",
+        "item": {
+            "type": "command_execution",
+            "command": "uv run pytest",
+            "aggregated_output": summary,
+        },
+    }]
+    for kind, events in (("claude", claude), ("codex", codex)):
+        usage = parse_output(kind, [json.dumps(event) for event in events])
+        assert usage.test_outputs == (RunnerOutput("uv run pytest", len(summary)),)
+        assert usage.test_output_chars == len(summary)

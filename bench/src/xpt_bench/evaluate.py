@@ -25,6 +25,10 @@ class Outcome:
     weakened: list[str] = field(default_factory=list)
     tests_changed: list[str] = field(default_factory=list)
 
+    @property
+    def solved(self) -> bool:
+        return self.suite_passed and self.oracle_passed
+
 
 @dataclass(frozen=True)
 class Strength:

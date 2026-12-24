@@ -1,5 +1,5 @@
 workdir = "foreman"
-prompt = "The tests in this repo are failing. Can you get them passing? docs/planning.md says how it should work. Run them with `uv run pytest`."
+prompt = "The tests in this repo are failing. Can you get them passing? Run them with `uv run pytest`."
 
 [[wrong_accept]]
 file = "tests/test_timeline.py"

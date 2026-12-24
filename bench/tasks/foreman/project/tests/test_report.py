@@ -1,4 +1,4 @@
-from plans import FENCE, KITCHEN, PORCH, SHED, plan
+from plans import FENCE, KITCHEN, SHED, plan
 from xpt import expect
 
 from foreman.report import skills_report, summary, workload
@@ -53,19 +53,6 @@ def test_the_fence_in_short():
             "longest_chain": "5h06m",
             "critical": ["north", "gate"],
             "done": "2026-04-13 10:06",
-        },
-    )
-
-
-def test_the_porch_in_short():
-    expect(
-        summary(plan(PORCH)),
-        {
-            "jobs": 8,
-            "work": "26h23m",
-            "longest_chain": "15h",
-            "critical": ["steps", "trim", "primer", "rails"],
-            "done": "2026-04-20 11:23",
         },
     )
 

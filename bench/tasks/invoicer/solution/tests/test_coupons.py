@@ -219,22 +219,22 @@ def test_a_fixed_coupon_is_worth_no_more_than_the_goods():
 
 def test_a_coupon_on_a_large_order():
     expect(
-        invoice_summary(order(("KT-PAN", 3), number=65, coupon={"code": "FRIENDS", "cents": 7000})),
+        invoice_summary(order(("KT-PAN", 3), number=65, coupon={"code": "FRIENDS", "cents": 700})),
         {
             "number": "INV-2026-00065",
             "lines": [{
                 "sku": "KT-PAN",
                 "quantity": 3,
                 "gross": 16470,
-                "discount": 7000,
-                "net": 9470,
-                "tax": 1989,
+                "discount": 700,
+                "net": 15770,
+                "tax": 3312,
             }],
             "shipping": 0,
             "shipping_tax": 0,
-            "net": 9470,
-            "tax": 1989,
-            "total": 11459,
+            "net": 15770,
+            "tax": 3312,
+            "total": 19082,
         },
     )
 

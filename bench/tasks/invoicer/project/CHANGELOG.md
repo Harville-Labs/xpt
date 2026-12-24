@@ -2,7 +2,7 @@
 
 ## 2.0.0 (in progress)
 
-The code is done. The tests still expect 1.x amounts in many places.
+The tests still expect 1.x amounts in many places.
 
 - The 10% volume discount starts at 50 units of a line. It used to start at 100.
 - Tax is charged on what the customer pays for a line, after discounts. It used

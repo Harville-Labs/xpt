@@ -201,12 +201,12 @@ def _parser() -> argparse.ArgumentParser:
     sub = add(
         "coverage",
         coverage_command,
-        "run pytest and list the changed lines no test ran, grouped by function",
+        "run the tests and list the changed lines none of them ran, grouped by function",
         since,
     )
     sub.usage = (
         "xpt coverage [--since REF] [--json] [--full] "
-        "(-- PYTEST [ARG ...] | --from-coverage [PATH])"
+        "[-- PYTEST [ARG ...] | --from-coverage [PATH]]"
     )
     sub.add_argument("--full", action="store_true", help="lift the line and length limits")
     sub.add_argument(

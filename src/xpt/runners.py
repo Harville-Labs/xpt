@@ -43,6 +43,10 @@ class Suite:
     directory: str
     command: tuple[str, ...]
 
+    @property
+    def title(self) -> str:
+        return self.runner if self.directory == "." else f"{self.runner} {self.directory}"
+
 
 @dataclass(frozen=True, slots=True)
 class Ran:
@@ -259,14 +263,10 @@ def lines(run: str, done: Sequence[Ran], groups: Sequence[Group]) -> list[str]:
     shown: list[str] = []
     for ran in done:
         if not passed(ran):
-            shown += [f"--- {_name(ran.suite)}: {_shown(ran.suite)}", *_tail(ran.output)]
+            shown += [f"--- {ran.suite.title}: {_shown(ran.suite)}", *_tail(ran.output)]
     if own := reported(groups):
         shown += render.failures_lines(run, own, "")
-    return [*shown, *(f"{_name(r.suite)}: {_result(r, groups)}" for r in done)]
-
-
-def _name(suite: Suite) -> str:
-    return suite.runner if suite.directory == "." else f"{suite.runner} {suite.directory}"
+    return [*shown, *(f"{r.suite.title}: {_result(r, groups)}" for r in done)]
 
 
 def _shown(suite: Suite) -> str:

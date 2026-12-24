@@ -18,9 +18,7 @@ _NOUNS = {
 def lines(found: Sequence[Selection]) -> list[str]:
     shown = []
     for s in found:
-        name = (
-            s.suite.runner if s.suite.directory == "." else f"{s.suite.runner} {s.suite.directory}"
-        )
+        name = s.suite.title
         since = "" if s.since is None else f" since {s.since}"
         if s.everything is not None:
             shown.append(f"{name}: every test: {s.everything}.")

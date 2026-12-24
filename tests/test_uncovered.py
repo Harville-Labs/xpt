@@ -127,6 +127,7 @@ def test_json_carries_every_changed_function(
         ],
         "stale": [],
         "unmeasured": [],
+        "suites": [],
     }
 
 
@@ -253,7 +254,7 @@ def test_a_command_that_is_not_pytest_is_a_usage_error(
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        ((), "xpt coverage needs a pytest command"),
+        ((), "found no project to test"),
         (("--from-coverage", "--", "pytest"), "--from-coverage reads coverage.py's data"),
     ],
 )

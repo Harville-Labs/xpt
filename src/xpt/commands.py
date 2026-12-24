@@ -28,6 +28,7 @@ from xpt.group import Group, group, missing, pick
 from xpt.languages.table import for_path
 from xpt.mutation import engine
 from xpt.mutation import show as mutation_show
+from xpt.measure import select as measure
 from xpt.reach import report as reach_report
 from xpt.reach.model import Selection
 from xpt.reach.select import Reach
@@ -306,13 +307,11 @@ def coverage_command(args: argparse.Namespace, root: Path) -> Output:
         raise UsageError(
             "--from-coverage reads coverage.py's data and runs nothing, so give no command."
         )
-    if args.from_coverage is None and not command:
-        raise UsageError(
-            "xpt coverage needs a pytest command, as in xpt coverage -- pytest, "
-            "or --from-coverage to read coverage.py's .coverage file."
-        )
     root = root.resolve()
     try:
+        if args.from_coverage is None and not command:
+            found = measure.coverage(root, _reach(root, [root]).suites, args.since)
+            return _coverage(found, full=args.full)
         diff = changes(root, args.since)
     except GitError as error:
         raise UsageError(
@@ -332,8 +331,13 @@ def coverage_command(args: argparse.Namespace, root: Path) -> Output:
         executed = uncovered.read_coverage_py(data, root)
         stale = uncovered.edited_after(root, files, data.stat().st_mtime)
     found = uncovered.report(files, executed, diff.since, source, tests=tests, stale=stale)
-    code = 1 if found.not_run or tests else 0
-    return Output(code, uncovered.lines(found, full=args.full), uncovered.to_json(found))
+    return _coverage(found, full=args.full)
+
+
+def _coverage(found: uncovered.Coverage, *, full: bool) -> Output:
+    unmeasured = any(s.problem for s in found.suites)
+    code = 1 if found.not_run or found.tests or unmeasured else 0
+    return Output(code, uncovered.lines(found, full=full), uncovered.to_json(found))
 
 
 def mutate_command(args: argparse.Namespace, root: Path) -> Output:

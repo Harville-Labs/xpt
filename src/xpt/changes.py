@@ -1,4 +1,4 @@
-"""The project's changed Python lines against a git ref, read from `git diff`, and the function
+"""The project's changed lines, by default the Python ones, against a git ref, read from `git diff`, and the function
 each change sits in. git is optional: without it, or outside a repository, `changes` raises
 GitError with a one-line reason."""
 

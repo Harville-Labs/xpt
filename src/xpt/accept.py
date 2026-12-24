@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from xpt import stored
+from xpt import stored, xfmt
 from xpt.atomic import replace
 from xpt.flaky import accept_reason
 from xpt.group import Group
@@ -46,7 +46,8 @@ def accept(
     unless `force`, when its actual value does not look broken (see `xpt.suspect`) and did
     not change between runs with the same source (see `xpt.flaky`). Each
     file is rewritten in one pass to a temporary file and moved into place, under an
-    exclusive `.xpt/accept.lock`. A dry run reports the same result and writes nothing.
+    exclusive `.xpt/accept.lock`. A file that the project's xfmt had laid out is laid out
+    again. A dry run reports the same result and writes nothing.
     """
     given = tuple(groups)
     outcomes: dict[int, Outcome] = {}
@@ -66,11 +67,13 @@ def accept(
             by_path[site.path].append(i)
     changed = []
     with lock(state_directory(root) / "accept.lock"):
+        tidy = () if dry_run else xfmt.formatted(root, by_path)
         for path, indexes in sorted(by_path.items()):
             done = _accept_file(root, path, [given[i] for i in indexes], dry_run, force)
             outcomes.update(zip(indexes, done.outcomes, strict=True))
             if done.changed:
                 changed.append(path)
+        xfmt.format_files(root, [path for path in tidy if path in changed])
         for i, path in kept:
             outcomes[i], wrote = _accept_stored(root, path, given[i], dry_run)
             if wrote:

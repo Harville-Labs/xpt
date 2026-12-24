@@ -28,7 +28,7 @@ vitest web: failed in 0.9s, 1 expect() call
 
 Under `xpt test`, a failed call is recorded and its test runs on, so one run reports every failed call. The runner itself then exits 0, and `xpt test` exits 1. When you start the runner yourself, a failed call fails its test as usual and nothing is recorded.
 
-An accepted value is printed at the indentation of the call. Go files that were formatted stay formatted. In other languages, run your formatter after accepting.
+An accepted value is printed at the indentation of the call. Go files that were formatted stay formatted. So do files in every language if the project uses [xfmt](https://harville-labs.github.io/xfmt/): xpt runs it on them when there is an `xfmt.toml` and `xfmt` is on the `PATH`. With another formatter, run it after accepting.
 
 ## TypeScript
 

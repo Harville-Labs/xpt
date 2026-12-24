@@ -68,7 +68,7 @@ Only pytest needs a recording. The others read the dependency graph from the sou
 
 - A test that starts a process, other than a known tool such as `git`, or that lists directories is always chosen. It can run or read any file in the repository.
 - A test file with an import xpt can't follow, such as `import(name)` or `import.meta.glob`, is always chosen. xpt follows relative imports, `paths` in `tsconfig.json`, and packages of the same workspace.
-- A changed file that no graph covers runs every test of its project: a fixture, a lockfile, `go.mod`, `Cargo.toml`, `package.json`, configuration, or a source file that no test imports. In a directory above projects, it runs every test of each.
+- A changed file that no graph covers runs every test of its project: a fixture, a lockfile, `go.mod`, `Cargo.toml`, `package.json`, configuration, or a source file that no test imports. In a directory above projects, it runs every test of each, except for prose such as `README.md`, which reaches only the files that name it.
 - A change in one project reaches another only through a file that names it in a string, starts processes, or lists directories. A test that talks to another project's running server without naming its files isn't seen.
 
 A TypeScript test that imports an `index.ts` that exports everything reaches everything, and a Cargo workspace with one package always runs that package. Split either to get a smaller choice. `cargo test -p` builds a package with only the features that the chosen packages ask for, so a package that relies on another one to turn a feature on can fail to build on its own.

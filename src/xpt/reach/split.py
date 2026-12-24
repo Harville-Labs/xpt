@@ -17,6 +17,8 @@ from xpt.reach.text import BY_RUNNER, Sources
 from xpt.runners import Suite
 
 _TOOLS = frozenset({".cargo", ".config"})
+_PROSE = frozenset({".md", ".rst", ".txt"})
+"""Files no tool reads as configuration for a directory below them."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +87,8 @@ def _covers(project: Project, path: str) -> bool:
     holder = owner(project.suites, path)
     mine = project.suite.directory
     if _belongs_to_another_language(project, path):
+        return False
+    if holder != mine and PurePosixPath(path).suffix in _PROSE:
         return False
     return holder == mine or _inside(f"{mine}/x", str(PurePosixPath(path).parent))
 

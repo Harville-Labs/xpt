@@ -156,3 +156,15 @@ def test_rust_follows_renamed_and_build_dependencies(tmp_path: Path):
     repository(tmp_path, RUST, files)
     edit(tmp_path, "native/ship/src/lib.rs", "    5\n", "    6\n")
     assert changed(tmp_path) == {"native": {"ship", "one", "two"}}
+
+
+@needs["bun"]
+def test_prose_above_a_project_reaches_only_the_tests_that_name_it(tmp_path: Path):
+    reads = 'import { readFileSync } from "node:fs";\nreadFileSync("../README.md");\n'
+    repository(tmp_path, BUN, {"README.md": "# a\n"})
+    write_files(tmp_path, {"README.md": "# b\n"})
+    assert changed(tmp_path) == {"web": set()}
+    write_files(tmp_path, {"web/readme.test.ts": reads})
+    commit(tmp_path)
+    write_files(tmp_path, {"README.md": "# c\n"})
+    assert changed(tmp_path) == {"web": {"web/readme.test.ts"}}

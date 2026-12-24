@@ -37,6 +37,8 @@ def test_left_over_cents_go_to_the_largest_remainders():
     assert spread(100, [500, 251, 249]) == [50, 25, 25]
     assert spread(10, [4, 3, 3, 3]) == [3, 3, 2, 2]
     assert spread(5, [1, 1, 1]) == [2, 2, 1]
+    assert spread(1000, [1250, 1947, 5697]) == [141, 219, 640]
+    assert spread(700, [1947, 1250, 5697]) == [153, 99, 448]
 
 
 def test_volume_discounts():
@@ -76,6 +78,13 @@ def test_a_partial_return_rounds_like_the_rules():
     invoice = sell(("HW-HINGE", 10))
     note = credit_summary(credit_note(invoice, {"HW-HINGE": 5}, date(2026, 7, 2), []))
     assert note["lines"] == [{"sku": "HW-HINGE", "quantity": 5, "net": -1639, "tax": -344}]
+
+
+def test_notes_for_other_invoices_play_no_part():
+    invoice, other = sell(("KT-MUG", 2), number=8), sell(("KT-MUG", 2), number=9)
+    before = credit_note(other, {"KT-MUG": 2}, date(2026, 7, 1), [])
+    note = credit_note(invoice, {"KT-MUG": 2}, date(2026, 7, 2), [before])
+    assert (note.number, note.total) == ("INV-2026-00008-C1", -invoice.total)
 
 
 def test_a_credit_note_counts_in_its_own_month():

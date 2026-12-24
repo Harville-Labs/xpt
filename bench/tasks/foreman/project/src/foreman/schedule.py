@@ -23,18 +23,23 @@ def ready_at(plan: Plan, job: Job, tasks: dict[str, Task]) -> datetime:
 
 
 def next_job(plan: Plan, tasks: dict[str, Task], lengths: dict[str, int]) -> Job:
-    waiting = plan.jobs.keys() - tasks.keys()
-    ready = [name for name in waiting if all(need in tasks for need in plan.jobs[name].needs)]
-    return plan.jobs[min(ready, key=lambda name: (-plan.jobs[name].priority, -lengths[name]))]
+    ready = [
+        job
+        for job in plan.jobs.values()
+        if job.name not in tasks and all(need in tasks for need in job.needs)
+    ]
+    return min(ready, key=lambda job: (-job.priority, -lengths[job.name]))
 
 
 def pick_member(
     plan: Plan, job: Job, ready: datetime, tasks: dict[str, Task]
 ) -> tuple[Member, datetime]:
-    def offer(member: Member) -> tuple[datetime, int]:
+    def offer(member: Member) -> tuple[datetime, timedelta]:
         own = [task for task in tasks.values() if task.member == member.name]
         free = max((task.end for task in own), default=ready)
-        return first_start(plan, max(ready, free)), sum(task.job.minutes for task in own)
+        return first_start(plan, max(ready, free)), sum(
+            (task.end - task.start for task in own), timedelta()
+        )
 
     skilled = [member for member in plan.crew if job.skill in member.skills]
     chosen = min(skilled, key=offer)

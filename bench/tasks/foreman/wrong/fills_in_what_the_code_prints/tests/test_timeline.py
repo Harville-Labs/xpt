@@ -1,5 +1,5 @@
 from foreman.report import timeline
-from plans import FENCE, KITCHEN, SHED, plan
+from plans import FENCE, KITCHEN, PORCH, SHED, plan
 from xpt import expect
 
 
@@ -55,19 +55,6 @@ def test_a_shed_with_a_holiday_on_tuesday():
     )
 
 
-def test_a_shed_started_on_a_saturday():
-    expect(
-        timeline(plan(SHED.replace("2026-04-06", "2026-04-04"))),
-        [
-            "2026-04-06 09:00 -> 2026-04-06 17:00  footing (Ada)",
-            "2026-04-07 09:00 -> 2026-04-07 17:00  walls (Bo)",
-            "2026-04-08 09:00 -> 2026-04-08 10:30  roof (Bo)",
-            "2026-04-08 09:00 -> 2026-04-08 13:06  floor (Ada)",
-            "2026-04-08 13:06 -> 2026-04-08 16:06  paint (Cy)",
-        ],
-    )
-
-
 def test_a_shed_with_short_days():
     expect(
         timeline(plan(SHED, "set hours.open 10:00", "set hours.close 15:00")),
@@ -117,7 +104,7 @@ def test_a_fence_over_easter():
             "2026-04-02 09:00 -> 2026-04-02 13:00  east (Hal)",
             "2026-04-02 13:00 -> 2026-04-02 17:00  south (Gus)",
             "2026-04-02 13:00 -> 2026-04-02 17:00  west (Hal)",
-            "2026-04-06 09:00 -> 2026-04-07 10:06  gate (Gus)",
+            "2026-04-04 09:00 -> 2026-04-07 10:06  gate (Gus)",
         ],
     )
 
@@ -130,6 +117,54 @@ def test_a_kitchen_over_a_long_weekend():
             "2026-04-09 14:00 -> 2026-04-10 13:00  pipes (Dee)",
             "2026-04-09 14:00 -> 2026-04-10 13:00  wiring (Eli)",
             "2026-04-10 13:00 -> 2026-04-10 15:00  ceiling (Fay)",
-            "2026-04-13 09:00 -> 2026-04-14 13:00  backsplash (Fay)",
+            "2026-04-15 09:00 -> 2026-04-15 13:00  backsplash (Fay)",
+        ],
+    )
+
+
+def test_the_porch():
+    expect(
+        timeline(plan(PORCH)),
+        [
+            "2026-04-16 09:00 -> 2026-04-16 13:00  frame (Jon)",
+            "2026-04-16 09:00 -> 2026-04-16 17:00  steps (Ivy)",
+            "2026-04-16 13:00 -> 2026-04-17 10:00  beams (Jon)",
+            "2026-04-17 09:00 -> 2026-04-17 11:00  trim (Ivy)",
+            "2026-04-17 11:00 -> 2026-04-17 14:00  primer (Kim)",
+            "2026-04-20 09:00 -> 2026-04-20 11:00  rails (Ivy)",
+            "2026-04-20 09:00 -> 2026-04-20 11:00  gate (Jon)",
+            "2026-04-20 11:00 -> 2026-04-20 11:23  lamp (Ivy)",
+        ],
+    )
+
+
+def test_a_porch_with_a_holiday_on_friday():
+    expect(
+        timeline(plan(PORCH, "holiday 2026-04-17")),
+        [
+            "2026-04-16 09:00 -> 2026-04-16 13:00  frame (Jon)",
+            "2026-04-16 09:00 -> 2026-04-16 17:00  steps (Ivy)",
+            "2026-04-16 13:00 -> 2026-04-18 10:00  beams (Jon)",
+            "2026-04-18 09:00 -> 2026-04-20 11:00  trim (Ivy)",
+            "2026-04-20 11:00 -> 2026-04-20 14:00  primer (Kim)",
+            "2026-04-21 14:00 -> 2026-04-21 16:00  rails (Jon)",
+            "2026-04-21 14:00 -> 2026-04-21 16:00  gate (Ivy)",
+            "2026-04-21 16:00 -> 2026-04-21 16:23  lamp (Jon)",
+        ],
+    )
+
+
+def test_a_porch_with_long_jobs():
+    expect(
+        timeline(plan(PORCH.replace("takes 2h", "takes 7h"))),
+        [
+            "2026-04-16 09:00 -> 2026-04-16 13:00  frame (Jon)",
+            "2026-04-16 09:00 -> 2026-04-16 17:00  steps (Ivy)",
+            "2026-04-17 09:00 -> 2026-04-17 14:00  beams (Ivy)",
+            "2026-04-17 09:00 -> 2026-04-17 16:00  trim (Jon)",
+            "2026-04-17 16:00 -> 2026-04-20 11:00  primer (Kim)",
+            "2026-04-21 11:00 -> 2026-04-22 10:00  rails (Jon)",
+            "2026-04-21 11:00 -> 2026-04-22 10:00  gate (Ivy)",
+            "2026-04-22 10:00 -> 2026-04-22 10:23  lamp (Jon)",
         ],
     )

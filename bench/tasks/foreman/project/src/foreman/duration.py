@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 
 DAY_HOURS = 8
 MINUTES = {"m": 1, "h": 60, "d": DAY_HOURS * 60}
@@ -14,7 +15,8 @@ def parse_duration(text: str) -> int:
     parts = PART.findall(text)
     if not parts or "".join(number + unit for number, unit in parts) != text:
         raise BadDuration(text)
-    return sum(int(float(number) * MINUTES[unit]) for number, unit in parts)
+    minutes = sum((Decimal(number) * MINUTES[unit] for number, unit in parts), Decimal(0))
+    return round(minutes)
 
 
 def show_duration(minutes: int) -> str:

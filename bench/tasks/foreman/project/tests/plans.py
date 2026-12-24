@@ -79,6 +79,45 @@ job gate
   needs north, east, south, west
 """
 
+PORCH = """
+start 2026-04-16
+set buffer.painter 24h
+crew Ivy: joiner
+crew Jon: joiner
+crew Kim: painter
+
+job frame
+  takes 4h
+  skill joiner
+job steps
+  takes 1d
+  skill joiner
+job beams
+  takes 5h
+  skill joiner
+  needs frame
+job trim
+  takes 2h
+  skill joiner
+  needs steps
+job primer
+  takes 3h
+  skill painter
+  needs beams, trim
+job rails
+  takes 2h
+  skill joiner
+  needs primer
+job gate
+  takes 2h
+  skill joiner
+  needs primer
+job lamp
+  takes 0.375h
+  skill joiner
+  needs primer
+"""
+
 
 def plan(text: str, *extra: str) -> Plan:
     head, _, jobs = text.partition("crew")

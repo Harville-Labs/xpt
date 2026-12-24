@@ -45,22 +45,22 @@ def test_a_percentage_comes_off_every_line():
 
 def test_a_percentage_follows_the_volume_discount():
     expect(
-        invoice_summary(order(("HW-HINGE", 24), number=61, coupon=TEN_PERCENT)),
+        invoice_summary(order(("HW-HINGE", 30), number=61, coupon=TEN_PERCENT)),
         {
             "number": "INV-2026-00061",
             "lines": [{
                 "sku": "HW-HINGE",
-                "quantity": 24,
-                "gross": 8280,
-                "discount": 1201,
-                "net": 7079,
-                "tax": 1487,
+                "quantity": 30,
+                "gross": 10350,
+                "discount": 1501,
+                "net": 8849,
+                "tax": 1858,
             }],
             "shipping": 895,
             "shipping_tax": 188,
-            "net": 7974,
-            "tax": 1675,
-            "total": 9649,
+            "net": 9744,
+            "tax": 2046,
+            "total": 11790,
         },
     )
 
@@ -103,6 +103,52 @@ def test_a_fixed_coupon_is_spread_over_the_lines():
             "net": 2989,
             "tax": 464,
             "total": 3453,
+        },
+    )
+
+
+def test_a_larger_fixed_coupon_is_spread_over_the_lines():
+    expect(
+        invoice_summary(order(
+            ("KT-MUG", 1),
+            ("TE-GREEN", 3),
+            ("BK-ATLAS", 3),
+            number=67,
+            coupon={"code": "SORRY", "cents": 1000},
+        )),
+        {
+            "number": "INV-2026-00067",
+            "lines": [
+                {
+                    "sku": "KT-MUG",
+                    "quantity": 1,
+                    "gross": 1250,
+                    "discount": 141,
+                    "net": 1109,
+                    "tax": 233,
+                },
+                {
+                    "sku": "TE-GREEN",
+                    "quantity": 3,
+                    "gross": 1947,
+                    "discount": 219,
+                    "net": 1728,
+                    "tax": 156,
+                },
+                {
+                    "sku": "BK-ATLAS",
+                    "quantity": 3,
+                    "gross": 5697,
+                    "discount": 640,
+                    "net": 5057,
+                    "tax": 455,
+                },
+            ],
+            "shipping": 595,
+            "shipping_tax": 125,
+            "net": 8489,
+            "tax": 969,
+            "total": 9458,
         },
     )
 

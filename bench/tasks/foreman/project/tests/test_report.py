@@ -1,4 +1,4 @@
-from plans import FENCE, KITCHEN, SHED, plan
+from plans import FENCE, KITCHEN, PORCH, SHED, plan
 from xpt import expect
 
 from foreman.report import skills_report, summary, workload
@@ -30,6 +30,20 @@ def test_the_kitchen_in_short():
     )
 
 
+def test_a_kitchen_with_slow_pipes_in_short():
+    slow = KITCHEN.replace("job pipes\n  takes 6h", "job pipes\n  takes 1d")
+    expect(
+        summary(plan(slow)),
+        {
+            "jobs": 5,
+            "work": "25h",
+            "longest_chain": "17h",
+            "critical": ["strip", "pipes", "backsplash"],
+            "done": "2026-04-13 13:00",
+        },
+    )
+
+
 def test_the_fence_in_short():
     expect(
         summary(plan(FENCE)),
@@ -39,6 +53,19 @@ def test_the_fence_in_short():
             "longest_chain": "5h06m",
             "critical": ["north", "gate"],
             "done": "2026-04-13 10:06",
+        },
+    )
+
+
+def test_the_porch_in_short():
+    expect(
+        summary(plan(PORCH)),
+        {
+            "jobs": 8,
+            "work": "26h23m",
+            "longest_chain": "15h",
+            "critical": ["steps", "trim", "primer", "rails"],
+            "done": "2026-04-20 11:23",
         },
     )
 
@@ -55,7 +82,13 @@ def test_who_works_on_the_shed():
 
 
 def test_who_works_on_the_fence():
-    expect(workload(plan(FENCE)))
+    expect(
+        workload(plan(FENCE)),
+        {
+            "Gus": {"jobs": ["north", "south", "gate"], "work": "9h06m"},
+            "Hal": {"jobs": ["east", "west"], "work": "8h"},
+        },
+    )
 
 
 def test_who_works_on_the_kitchen():

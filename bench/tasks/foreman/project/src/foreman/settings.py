@@ -10,7 +10,7 @@ class UnknownSetting(Exception):
 
 
 def with_changes(changes: list[tuple[str, str]]) -> dict[str, dict[str, str]]:
-    settings = dict(DEFAULTS)
+    settings = DEFAULTS.copy()
     for name, value in changes:
         group, _, key = name.partition(".")
         if group not in settings or not key:

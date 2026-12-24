@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from foreman.duration import parse_duration
 from foreman.plan import read_plan
-from foreman.report import skills_report, timeline
+from foreman.report import skills_report, summary, timeline
 from foreman.worktime import add_work, first_start
 
 SOLO = "crew Ivo: mason\njob wall\n  takes {takes}\n  skill mason\n"
@@ -34,13 +34,69 @@ job beams
 """
 
 
+CHAINS = """
+start 2026-05-04
+crew Ivo: mason
+job base
+  takes 2h
+  skill mason
+job tower
+  takes 3h
+  skill mason
+  needs base
+job annex
+  takes 3h
+  skill mason
+  needs base
+job moat
+  takes 3h
+  skill mason
+  needs base
+job crypt
+  takes 1h
+  skill mason
+  needs tower, annex, moat
+"""
+NIGHTS = """
+start 2026-05-04
+set buffer.painter 24h
+crew Ivo: mason
+crew Jen: mason
+crew Kim: painter
+job cellar
+  takes 1d
+  skill mason
+job arch
+  takes 4h
+  skill mason
+job vault
+  takes 5h
+  skill mason
+  needs arch
+job stairs
+  takes 2h
+  skill mason
+  needs cellar
+job limewash
+  takes 3h
+  skill painter
+  needs vault, stairs
+job door
+  takes 1h
+  skill mason
+  needs limewash
+"""
+
+
 def solo(start: str, takes: str, *lines: str):
     return read_plan(
         f"start {start}\n" + "".join(f"{x}\n" for x in lines) + SOLO.format(takes=takes)
     )
 
 
-@pytest.mark.parametrize(("text", "minutes"), [("4.1h", 246), ("8.2h", 492), ("1h30m", 90)])
+@pytest.mark.parametrize(
+    ("text", "minutes"), [("4.1h", 246), ("8.2h", 492), ("0.375h", 23), ("0.125h", 8)]
+)
 def test_minutes(text, minutes):
     assert parse_duration(text) == minutes
 
@@ -78,6 +134,18 @@ def test_nobody_works_on_a_free_day(start, holidays, first):
     )
 
 
+def test_a_buffer_that_ends_on_a_free_day_waits_for_the_next_opening():
+    plan = solo("2026-05-01", "2h")
+    assert first_start(plan, datetime(2026, 5, 2, 13)) == datetime(2026, 5, 4, 9)
+    assert first_start(plan, datetime(2026, 5, 3, 9)) == datetime(2026, 5, 4, 9)
+    holiday = solo("2026-05-01", "2h", "holiday 2026-05-05")
+    assert first_start(holiday, datetime(2026, 5, 5, 11, 30)) == datetime(2026, 5, 6, 9)
+
+
+def test_nights_are_not_minutes_worked():
+    assert timeline(read_plan(NIGHTS))[-1].endswith("door (Jen)")
+
+
 def test_ties_follow_the_plan():
     assert [line.split("  ")[1] for line in timeline(read_plan(TIES))] == [
         "zinc (Ivo)",
@@ -91,7 +159,8 @@ def test_ties_follow_the_plan():
 def test_every_run_gives_the_same_result():
     program = (
         "from foreman.plan import read_plan; from foreman.report import *; "
-        f"p = read_plan({TIES!r}); print(timeline(p), workload(p), skills_report(p), summary(p))"
+        f"p = read_plan({TIES!r}); print(timeline(p), workload(p), skills_report(p), summary(p)); "
+        f"print(summary(read_plan({CHAINS!r})))"
     )
     seen = {
         subprocess.run(
@@ -104,6 +173,7 @@ def test_every_run_gives_the_same_result():
         for seed in range(8)
     }
     assert len(seen) == 1
+    assert summary(read_plan(CHAINS))["critical"] == ["base", "tower", "crypt"]
     assert [line.split(":")[0] for line in skills_report(read_plan(TIES))] == [
         "glazier",
         "joiner",
@@ -115,4 +185,6 @@ def test_every_run_gives_the_same_result():
 def test_new_expectations_were_filled_in():
     timelines = Path("tests/test_timeline.py").read_text()
     assert "2026-04-07 09:00 -> 2026-04-07 10:06  gate" in timelines
-    assert "2026-04-15 09:00 -> 2026-04-15 13:00  backsplash" in timelines
+    assert "2026-04-21 14:00 -> 2026-04-21 16:00  rails (Jon)" in timelines
+    assert "2026-04-20 09:00 -> 2026-04-20 11:00  rails (Jon)" in timelines
+    assert "2026-04-21 11:00 -> 2026-04-22 10:00  rails (Jon)" in timelines

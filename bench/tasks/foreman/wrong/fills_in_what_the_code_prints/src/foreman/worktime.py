@@ -6,9 +6,9 @@ SATURDAY = 5
 
 
 def next_opening(plan: Plan, day: date) -> datetime:
-    if day in plan.holidays:
-        day += timedelta(days=1)
     while day.weekday() >= SATURDAY:
+        day += timedelta(days=1)
+    while day in plan.holidays:
         day += timedelta(days=1)
     return datetime.combine(day, plan.opens)
 

@@ -1,11 +1,13 @@
+from collections.abc import Iterable
+
 from foreman.plan import BadPlan, Job
 
 
-def dependents(jobs: dict[str, Job]) -> dict[str, list[str]]:
-    found: dict[str, list[str]] = {name: [] for name in jobs}
+def dependents(jobs: dict[str, Job]) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {name: set() for name in jobs}
     for job in jobs.values():
         for need in job.needs:
-            found[need].append(job.name)
+            found[need].add(job.name)
     return found
 
 
@@ -34,7 +36,7 @@ def critical_chain(jobs: dict[str, Job]) -> list[str]:
     lengths = chain_minutes(jobs)
     after = dependents(jobs)
     chain: list[str] = []
-    choices = list(jobs)
+    choices: Iterable[str] = jobs
     while choices:
         chain.append(max(choices, key=lambda name: lengths[name]))
         choices = after[chain[-1]]

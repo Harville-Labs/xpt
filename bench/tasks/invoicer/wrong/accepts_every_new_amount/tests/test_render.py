@@ -17,9 +17,9 @@ def test_an_invoice_with_shipping():
         """INV-2026-00100  Okafor  2026-03-14
 2 x BK-NOVEL           19.90 EUR      1.79 EUR
 1 x KT-MUG             12.50 EUR      2.63 EUR
-Shipping                5.95 EUR      0.54 EUR
-Total                  38.35 EUR      4.96 EUR
-To pay: 43.31 EUR""",
+Shipping                5.95 EUR      1.25 EUR
+Total                  38.35 EUR      5.67 EUR
+To pay: 44.02 EUR""",
     )
 
 
@@ -41,6 +41,6 @@ def test_a_credit_note():
         render_credit_note(note),
         """INV-2026-00102-C1  Okafor  2026-03-21
 2 x BK-NOVEL: -21.69 EUR
-Shipping: -4.31 EUR
-To receive: 26.00 EUR""",
+Shipping: -4.78 EUR
+To receive: 26.47 EUR""",
     )

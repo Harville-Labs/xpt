@@ -1,20 +1,21 @@
+from bisect import bisect_left
 from decimal import Decimal
 
 from invoicer.catalog import GIFT_CARD
 from invoicer.money import percent_of, spread
 from invoicer.orders import Coupon, OrderLine
 
-VOLUME_TIERS = ((50, Decimal(10)), (10, Decimal(5)))
+VOLUME_STARTS = (10, 50)
+VOLUME_PERCENTS = (Decimal(0), Decimal(5), Decimal(10))
 
 
 def volume_discount(line: OrderLine) -> int:
     if line.item.category == GIFT_CARD:
         return 0
     gross = line.item.unit_cents * line.quantity
-    for minimum, percent in VOLUME_TIERS:
-        if line.quantity >= minimum:
-            return percent_of(gross, percent)
-    return 0
+    return gross - percent_of(
+        gross, 100 - VOLUME_PERCENTS[bisect_left(VOLUME_STARTS, line.quantity)]
+    )
 
 
 def coupon_discounts(

@@ -165,6 +165,50 @@ def test_sixty_hinges_get_the_second_volume_discount():
     )
 
 
+def test_fifty_hinges():
+    expect(
+        invoice_summary(order(("HW-HINGE", 50), number=47)),
+        {
+            "number": "INV-2026-00047",
+            "lines": [{
+                "sku": "HW-HINGE",
+                "quantity": 50,
+                "gross": 17250,
+                "discount": 1725,
+                "net": 15525,
+                "tax": 3260,
+            }],
+            "shipping": 0,
+            "shipping_tax": 0,
+            "net": 15525,
+            "tax": 3260,
+            "total": 18785,
+        },
+    )
+
+
+def test_a_novel_sent_to_germany():
+    expect(
+        invoice_summary(order(("BK-NOVEL", 1), number=48, country="DE")),
+        {
+            "number": "INV-2026-00048",
+            "lines": [{
+                "sku": "BK-NOVEL",
+                "quantity": 1,
+                "gross": 995,
+                "discount": 0,
+                "net": 995,
+                "tax": 70,
+            }],
+            "shipping": 995,
+            "shipping_tax": 189,
+            "net": 1990,
+            "tax": 259,
+            "total": 2249,
+        },
+    )
+
+
 def test_two_hundred_screws():
     expect(
         invoice_summary(order(("HW-SCREW", 200), number=42)),

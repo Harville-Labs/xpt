@@ -13,7 +13,7 @@ first. A line's `gross` is its unit price times its quantity.
 ## Discounts
 
 1. Volume: 10 units or more of a line give 5% off that line, and 50 or more give
-   10%.
+   10%. The discount is what gets rounded, and the customer pays the rest.
 2. Coupon: a percentage, or a fixed amount, taken from what is left after the
    volume discount. A fixed coupon is never worth more than the lines it applies
    to.
@@ -44,7 +44,8 @@ A credit note returns some units of an invoice. A line is credited in proportion
 to the units returned, net and tax each rounded on their own. When the last units
 of a line come back, the credit is whatever has not been credited yet, so the
 credit notes of a fully returned line add up to the line exactly. Shipping is
-credited with the note that completes the return of the whole invoice. All
+credited with the note that completes the return of the whole invoice. Credit
+notes for other invoices of the same customer play no part in any of this. All
 amounts on a credit note are negative or zero.
 
 ## Statements

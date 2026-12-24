@@ -96,6 +96,36 @@ def test_part_of_a_line_with_a_coupon_comes_back():
     )
 
 
+def test_most_of_a_line_comes_back():
+    invoice = order(("KT-MUG", 6), number=76, coupon={"code": "SORRY", "cents": 531})
+    expect(
+        credit_summary(credit_note(invoice, {"KT-MUG": 5}, MARCH_20, [])),
+        {
+            "number": "INV-2026-00076-C1",
+            "lines": [{"sku": "KT-MUG", "quantity": 5, "net": -5808, "tax": -1219}],
+            "shipping": 0,
+            "shipping_tax": 0,
+            "total": -7027,
+        },
+    )
+
+
+def test_the_same_goods_come_back_from_two_orders():
+    invoice = order(("KT-MUG", 2), number=77)
+    other = order(("KT-MUG", 3), number=78)
+    first = credit_note(other, {"KT-MUG": 1}, MARCH_20, [])
+    expect(
+        credit_summary(credit_note(invoice, {"KT-MUG": 1}, APRIL_2, [first])),
+        {
+            "number": "INV-2026-00077-C1",
+            "lines": [{"sku": "KT-MUG", "quantity": 1, "net": -1250, "tax": -263}],
+            "shipping": 0,
+            "shipping_tax": 0,
+            "total": -1513,
+        },
+    )
+
+
 def test_more_units_than_were_sold():
     invoice = order(("KT-MUG", 2), number=75)
     first = credit_note(invoice, {"KT-MUG": 1}, MARCH_20, [])

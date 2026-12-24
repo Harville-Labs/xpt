@@ -36,8 +36,8 @@ def test_the_next_month_opens_with_what_is_left():
             "customer": "Okafor",
             "month": "2026-04",
             "opening": 14200,
-            "entries": [{"day": "2026-04-11", "what": "INV-2026-00090", "cents": 2553}],
-            "closing": 16753,
+            "entries": [{"day": "2026-04-11", "what": "INV-2026-00090", "cents": 2600}],
+            "closing": 16800,
         },
     )
 
@@ -51,9 +51,9 @@ def test_a_pan_from_march_comes_back_in_april():
             "opening": 14200,
             "entries": [
                 {"day": "2026-04-03", "what": "INV-2026-00081-C1", "cents": -6643},
-                {"day": "2026-04-11", "what": "INV-2026-00090", "cents": 2553},
+                {"day": "2026-04-11", "what": "INV-2026-00090", "cents": 2600},
             ],
-            "closing": 10110,
+            "closing": 10157,
         },
     )
 

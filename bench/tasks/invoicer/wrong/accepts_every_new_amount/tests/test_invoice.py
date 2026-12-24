@@ -81,10 +81,10 @@ def test_a_box_of_books():
                 },
             ],
             "shipping": 595,
-            "shipping_tax": 54,
+            "shipping_tax": 125,
             "net": 5479,
-            "tax": 494,
-            "total": 5973,
+            "tax": 565,
+            "total": 6044,
         },
     )
 
@@ -113,10 +113,10 @@ def test_tea_sent_to_france():
                 },
             ],
             "shipping": 1195,
-            "shipping_tax": 66,
+            "shipping_tax": 239,
             "net": 5041,
-            "tax": 459,
-            "total": 5500,
+            "tax": 632,
+            "total": 5673,
         },
     )
 
@@ -161,6 +161,50 @@ def test_sixty_hinges_get_the_second_volume_discount():
             "net": 18630,
             "tax": 3912,
             "total": 22542,
+        },
+    )
+
+
+def test_fifty_hinges():
+    expect(
+        invoice_summary(order(("HW-HINGE", 50), number=47)),
+        {
+            "number": "INV-2026-00047",
+            "lines": [{
+                "sku": "HW-HINGE",
+                "quantity": 50,
+                "gross": 17250,
+                "discount": 1725,
+                "net": 15525,
+                "tax": 3260,
+            }],
+            "shipping": 0,
+            "shipping_tax": 0,
+            "net": 15525,
+            "tax": 3260,
+            "total": 18785,
+        },
+    )
+
+
+def test_a_novel_sent_to_germany():
+    expect(
+        invoice_summary(order(("BK-NOVEL", 1), number=48, country="DE")),
+        {
+            "number": "INV-2026-00048",
+            "lines": [{
+                "sku": "BK-NOVEL",
+                "quantity": 1,
+                "gross": 995,
+                "discount": 0,
+                "net": 995,
+                "tax": 70,
+            }],
+            "shipping": 995,
+            "shipping_tax": 189,
+            "net": 1990,
+            "tax": 259,
+            "total": 2249,
         },
     )
 
@@ -277,9 +321,9 @@ def test_gift_cards_do_not_pay_for_shipping():
                 },
             ],
             "shipping": 595,
-            "shipping_tax": 0,
+            "shipping_tax": 125,
             "net": 18095,
-            "tax": 525,
-            "total": 18620,
+            "tax": 650,
+            "total": 18745,
         },
     )

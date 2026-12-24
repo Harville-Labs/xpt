@@ -6,17 +6,16 @@ SATURDAY = 5
 
 
 def next_opening(plan: Plan, day: date) -> datetime:
-    if day in plan.holidays:
-        day += timedelta(days=1)
     while day.weekday() >= SATURDAY:
+        day += timedelta(days=1)
+    while day in plan.holidays:
         day += timedelta(days=1)
     return datetime.combine(day, plan.opens)
 
 
 def first_start(plan: Plan, moment: datetime) -> datetime:
-    opening = next_opening(plan, moment.date())
-    if moment <= opening:
-        return opening
+    if moment.time() < plan.opens:
+        return next_opening(plan, moment.date())
     if moment.time() >= plan.closes:
         return next_opening(plan, moment.date() + timedelta(days=1))
     return moment
@@ -27,7 +26,7 @@ def add_work(plan: Plan, start: datetime, minutes: int) -> datetime:
     moment = first_start(plan, start)
     while True:
         closing = datetime.combine(moment.date(), plan.closes)
-        if moment + left < closing:
+        if moment + left <= closing:
             return moment + left
         left -= closing - moment
         moment = next_opening(plan, moment.date() + timedelta(days=1))

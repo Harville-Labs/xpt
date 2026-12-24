@@ -1,4 +1,4 @@
-from plans import FENCE, KITCHEN, SHED, plan
+from plans import FENCE, KITCHEN, PORCH, SHED, plan
 from xpt import expect
 
 from foreman.report import timeline
@@ -56,19 +56,6 @@ def test_a_shed_with_a_holiday_on_tuesday():
     )
 
 
-def test_a_shed_started_on_a_saturday():
-    expect(
-        timeline(plan(SHED.replace("2026-04-06", "2026-04-04"))),
-        [
-            "2026-04-06 09:00 -> 2026-04-06 17:00  footing (Ada)",
-            "2026-04-07 09:00 -> 2026-04-07 17:00  walls (Bo)",
-            "2026-04-08 09:00 -> 2026-04-08 10:30  roof (Bo)",
-            "2026-04-08 09:00 -> 2026-04-08 13:06  floor (Ada)",
-            "2026-04-08 13:06 -> 2026-04-08 16:06  paint (Cy)",
-        ],
-    )
-
-
 def test_a_shed_with_short_days():
     expect(
         timeline(plan(SHED, "set hours.open 10:00", "set hours.close 15:00")),
@@ -115,4 +102,25 @@ def test_a_fence_over_easter():
 
 
 def test_a_kitchen_over_a_long_weekend():
-    expect(timeline(plan(KITCHEN, "holiday 2026-04-13", "holiday 2026-04-14")))
+    expect(
+        timeline(plan(KITCHEN, "holiday 2026-04-13", "holiday 2026-04-14")),
+        [
+            "2026-04-09 09:00 -> 2026-04-09 14:00  strip (Dee)",
+            "2026-04-09 14:00 -> 2026-04-10 13:00  pipes (Dee)",
+            "2026-04-09 14:00 -> 2026-04-10 13:00  wiring (Eli)",
+            "2026-04-10 13:00 -> 2026-04-10 15:00  ceiling (Fay)",
+            "2026-04-15 09:00 -> 2026-04-15 13:00  backsplash (Fay)",
+        ],
+    )
+
+
+def test_the_porch():
+    expect(timeline(plan(PORCH)))
+
+
+def test_a_porch_with_a_holiday_on_friday():
+    expect(timeline(plan(PORCH, "holiday 2026-04-17")))
+
+
+def test_a_porch_with_long_jobs():
+    expect(timeline(plan(PORCH.replace("takes 2h", "takes 7h"))))

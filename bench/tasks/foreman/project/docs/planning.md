@@ -2,9 +2,9 @@
 
 ## Durations
 
-`45m`, `2h`, `1h30m`, `4.1h` and `1d` are all fine. A day is 8 working hours. A
-duration is kept in whole minutes, rounded to the nearest minute, so `4.1h` is
-246 minutes.
+`45m`, `2h`, `1h30m`, `2.3h` and `1d` are all fine. A day is 8 working hours. A
+duration is kept in whole minutes. Half a minute rounds up, so `0.375h` is 23
+minutes.
 
 ## Settings
 
@@ -26,7 +26,8 @@ the next opening. A job that ends exactly at closing time ends that day, at
 closing time. Work that could start exactly at closing time starts at the next
 opening.
 
-A buffer is clock time, not working time. Paint dries at night too.
+A buffer is clock time, not working time. Paint dries at night and
+at weekends too.
 
 ## Giving out work
 
@@ -40,8 +41,8 @@ has been given out. When there is a choice, take the job:
 
 It goes to the crew member with the skill who can start it earliest. When several
 can start at the same time, take the one who has worked the fewest minutes so
-far, then the one who comes first in the plan. Crew members do one job at a time
-and never go back to fill a gap.
+far, then the one who comes first in the plan. The minutes worked are the
+durations of the jobs. Crew members do one job at a time and never go back to fill a gap.
 
 ## Reports
 

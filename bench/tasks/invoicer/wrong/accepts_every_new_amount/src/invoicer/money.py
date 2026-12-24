@@ -11,7 +11,7 @@ def percent_of(cents: int, percent: Decimal) -> int:
 
 
 def share_of(cents: int, part: int, whole: int) -> int:
-    return to_cents(Decimal(cents) * part / whole)
+    return to_cents(Decimal(cents) / whole) * part
 
 
 def spread(total: int, weights: Sequence[int]) -> list[int]:

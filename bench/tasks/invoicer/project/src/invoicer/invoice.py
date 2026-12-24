@@ -4,7 +4,7 @@ from datetime import date
 from invoicer.discounts import coupon_discounts, volume_discount
 from invoicer.orders import Order
 from invoicer.shipping import goods_value, shipping_cents
-from invoicer.tax import tax_cents
+from invoicer.tax import SHIPPING, tax_cents
 
 
 @dataclass(frozen=True)
@@ -49,21 +49,23 @@ def make_invoice(order: Order) -> Invoice:
     after_volume = [
         line.item.unit_cents * line.quantity - volume_discount(line) for line in order.lines
     ]
-    coupons = coupon_discounts(order.coupon, order.lines, after_volume)
+    nets = after_volume
+    for i, coupon in enumerate(coupon_discounts(order.coupon, order.lines, after_volume)):
+        nets[i] -= coupon
     lines = []
-    for line, amount, coupon in zip(order.lines, after_volume, coupons, strict=True):
+    for line, net in zip(order.lines, nets, strict=True):
         gross = line.item.unit_cents * line.quantity
-        net = amount - coupon
+        volume = volume_discount(line)
         lines.append(InvoiceLine(
             sku=line.item.sku,
             quantity=line.quantity,
             gross=gross,
-            volume_discount=gross - amount,
-            coupon_discount=coupon,
+            volume_discount=volume,
+            coupon_discount=gross - volume - net,
             net=net,
             tax=tax_cents(net, order.country, line.item.category),
         ))
-    goods = goods_value(order.lines, [line.net for line in lines])
+    goods = goods_value(order.lines, after_volume)
     shipping = shipping_cents(order.lines, order.country, goods)
     return Invoice(
         number=invoice_number(order),
@@ -72,7 +74,7 @@ def make_invoice(order: Order) -> Invoice:
         issued=order.placed,
         lines=tuple(lines),
         shipping=shipping,
-        shipping_tax=tax_cents(shipping, order.country, order.lines[0].item.category),
+        shipping_tax=tax_cents(shipping, order.country, SHIPPING),
     )
 
 

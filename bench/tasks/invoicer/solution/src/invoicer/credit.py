@@ -33,6 +33,10 @@ class BadReturn(Exception):
     pass
 
 
+def _notes_for(invoice: Invoice, notes: list[CreditNote]) -> list[CreditNote]:
+    return [note for note in notes if note.invoice == invoice.number]
+
+
 def _credited(earlier: list[CreditNote], sku: str) -> tuple[int, int, int]:
     lines = [line for note in earlier for line in note.lines if line.sku == sku]
     return (
@@ -43,8 +47,9 @@ def _credited(earlier: list[CreditNote], sku: str) -> tuple[int, int, int]:
 
 
 def credit_note(
-    invoice: Invoice, returned: dict[str, int], issued: date, earlier: list[CreditNote]
+    invoice: Invoice, returned: dict[str, int], issued: date, notes: list[CreditNote]
 ) -> CreditNote:
+    earlier = _notes_for(invoice, notes)
     unknown = sorted(set(returned) - {line.sku for line in invoice.lines})
     if unknown:
         raise BadReturn(f"{invoice.number} has no line for {', '.join(unknown)}.")

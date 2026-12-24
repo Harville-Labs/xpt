@@ -32,7 +32,7 @@ def workload(plan: Plan) -> dict[str, dict]:
 
 def skills_report(plan: Plan) -> list[str]:
     lines = []
-    for skill in {job.skill for job in plan.jobs.values()}:
+    for skill in sorted({job.skill for job in plan.jobs.values()}):
         people = [member.name for member in plan.crew if skill in member.skills]
         minutes = sum(job.minutes for job in plan.jobs.values() if job.skill == skill)
         lines.append(f"{skill}: {show_duration(minutes)} for {', '.join(people)}")

@@ -5,7 +5,15 @@ from foreman.duration import BadDuration, parse_duration, show_duration
 
 @pytest.mark.parametrize(
     ("text", "minutes"),
-    [("45m", 45), ("2h", 120), ("1h30m", 90), ("1d", 480), ("0.5d", 240), ("4.1h", 246)],
+    [
+        ("45m", 45),
+        ("2h", 120),
+        ("1h30m", 90),
+        ("1d", 480),
+        ("0.5d", 240),
+        ("2.3h", 138),
+        ("0.375h", 23),
+    ],
 )
 def test_durations_are_whole_minutes(text, minutes):
     assert parse_duration(text) == minutes

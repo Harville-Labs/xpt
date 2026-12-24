@@ -20,6 +20,7 @@ from typing import IO, Any
 
 from xpt import commands, convert, init
 from xpt.accept import AcceptError
+from xpt.mutation.mutant import MutateError
 from xpt.record import SCHEMA_VERSION, RecordError
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -31,14 +32,22 @@ METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 
-_ERRORS = (commands.UsageError, RecordError, AcceptError, convert.ConvertError, init.InitError)
+_ERRORS = (
+    commands.UsageError,
+    RecordError,
+    AcceptError,
+    convert.ConvertError,
+    init.InitError,
+    MutateError,
+)
 
 INSTRUCTIONS = (
     "xpt records failed expect() calls when the tests run. xpt_failures lists them with "
     "diffs, xpt_show shows one, xpt_accept writes actual values into the test source, and "
     "xpt_reject marks a value as a bug. Read each diff before accepting. Accept refuses "
     "stale, suspect, and flaky values unless force is true; pass force only when the value "
-    "is really the intended result."
+    "is really the intended result. xpt_mutate breaks changed lines on purpose and lists the "
+    "breaks no test noticed; strengthen a test for each."
 )
 
 
@@ -176,10 +185,27 @@ TOOLS = {
             commands.flaky_command,
             {},
         ),
+        Tool(
+            "xpt_mutate",
+            "Find weak tests",
+            "Break each changed line in a temporary copy, run the tests that reach it, and list "
+            "the breaks no test noticed, each with the test to strengthen. Runs the project's "
+            "tests many times. Same object as xpt mutate --json.",
+            "mutate",
+            commands.mutate_command,
+            {
+                "paths": Param("array", "Only these files, or lines as in src/a.py:12-20."),
+                "since": _SINCE,
+                "all": Param("boolean", "Every line, changed or not."),
+                "budget": Param("number", "Seconds to try breaks for. Default 30."),
+                "argv": Param("array", 'The test command, as in ["pytest", "tests/test_a.py"].'),
+            },
+            read_only=False,
+        ),
     )
 }
 
-_DEFAULTS: dict[str, Any] = {"boolean": False, "string": None, "array": []}
+_DEFAULTS: dict[str, Any] = {"boolean": False, "string": None, "number": None, "array": []}
 
 
 class ProtocolError(Exception):
@@ -204,7 +230,12 @@ def _arguments(tool: Tool, given: object) -> argparse.Namespace:
     for name, p in tool.params.items():
         value = given.get(name, _DEFAULTS[p.type])
         if name in given and not _valid(p, value):
-            kind = {"array": "an array of strings", "boolean": "a boolean", "string": "a string"}
+            kind = {
+                "array": "an array of strings",
+                "boolean": "a boolean",
+                "number": "a number",
+                "string": "a string",
+            }
             raise ValueError(f"{name} must be {kind[p.type]}.")
         if p.type == "array" and len(value) < p.min_items:
             raise ValueError(f"{name} needs at least {p.min_items} item.")
@@ -215,6 +246,8 @@ def _arguments(tool: Tool, given: object) -> argparse.Namespace:
 def _valid(p: Param, value: object) -> bool:
     if p.type == "boolean":
         return isinstance(value, bool)
+    if p.type == "number":
+        return isinstance(value, int | float) and not isinstance(value, bool)
     if p.type == "string":
         return isinstance(value, str)
     return isinstance(value, list) and all(isinstance(v, str) for v in value)

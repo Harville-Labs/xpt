@@ -125,13 +125,19 @@ class WholeSuite:
                 return outcome
         return "survived"
 
+    @property
+    def normal(self) -> Finished:
+        """The slowest unbroken run, which sets the limits for the broken ones."""
+        if self._normal is None:
+            raise RuntimeError("Call prepare() first. It measures the unbroken tests.")
+        return self._normal
+
     def _try(self, command: Sequence[str]) -> Outcome:
-        assert self._normal is not None
         kept = [a for a in command if a != "--no-fail-fast"]
         done = self._run(
             (*kept, *_STOPS_EARLY.get(self.runner, ())),
-            timeout=limit(self._normal.seconds),
-            memory=memory_limit(self._normal.memory),
+            timeout=limit(self.normal.seconds),
+            memory=memory_limit(self.normal.memory),
         )
         if done.stopped is not None:
             return "stopped"
@@ -141,8 +147,7 @@ class WholeSuite:
         return "invalid" if invalid and invalid.search(done.output) else "caught"
 
     def recheck(self) -> tuple[str, ...]:
-        assert self._normal is not None
-        done = self._run(self.command, timeout=limit(self._normal.seconds))
+        done = self._run(self.command, timeout=limit(self.normal.seconds))
         return () if done.code == 0 else (f"the {self.name}",)
 
     def _run(

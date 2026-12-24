@@ -190,10 +190,9 @@ class Reader:
             return _variable(name, found.module.name, binding)
         raise AssertionError(binding)
 
-    def member(self, found: Found, name: str) -> Entry | None:
+    def member(self, owner: Module, cls: ast.ClassDef, name: str) -> Entry | None:
         """One member of a class, including inherited and private ones, for a dotted target."""
-        assert isinstance(found.binding, ast.ClassDef)
-        for module, node in self._mro(found.module, found.binding):
+        for module, node in self._mro(owner, cls):
             members = _members(node, public=False)
             if name in members:
                 return _member_entry(name, module.name, members[name])

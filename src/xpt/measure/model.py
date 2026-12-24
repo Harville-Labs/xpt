@@ -70,7 +70,8 @@ def stream(command: Sequence[str], directory: Path, env: Mapping[str, str] | Non
         )
     except OSError as error:
         raise MeasureError(f"can't run {command[0]}: {error.strerror or error}") from None
-    assert child.stdout is not None
+    if child.stdout is None:
+        raise MeasureError(f"can't read the output of {command[0]}")
     for line in child.stdout:
         sys.stderr.write(line.decode("utf-8", "replace"))
         sys.stderr.flush()

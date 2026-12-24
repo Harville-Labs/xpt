@@ -17,6 +17,7 @@ from importlib.machinery import ModuleSpec
 from pathlib import Path
 
 from xpt import apimodel
+from xpt.attempt import Returned, attempt
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,12 +84,9 @@ def _find_child(full: str, search: list[str]) -> ModuleSpec | None:
         find = getattr(finder, "find_spec", None)
         if find is None:
             continue
-        try:
-            spec = find(full, search)
-        except Exception:
-            continue
-        if spec is not None:
-            return spec
+        spec = attempt(find, full, search)
+        if isinstance(spec, Returned) and spec.value is not None:
+            return spec.value
     return None
 
 

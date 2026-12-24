@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import TypeVar
 
+from xpt.attempt import Raised, attempt
 from xpt.diff import norm
 from xpt.path import POSITIONAL, Attr, Path
 from xpt.unsupported import UnsupportedValue, type_name
@@ -62,10 +63,10 @@ def record(error: BaseException, path: Path, recurse: Recurse) -> Value:
 
 def _rebuilds(error: BaseException, args: Value, recurse: Recurse) -> bool:
     cls = type(error)
-    try:
-        again = cls(*error.args)
-    except Exception:
+    made = attempt(cls, *error.args)
+    if isinstance(made, Raised):
         return False
+    again = made.value
     return type(again) is cls and norm(recurse(again.args, ())) == norm(args)
 
 

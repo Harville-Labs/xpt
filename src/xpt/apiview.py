@@ -108,7 +108,8 @@ class _View:
 
     def module(self, name: str) -> tuple[Entry, ...]:
         module = self.reader.module(name)
-        assert module is not None
+        if module is None:
+            raise ApiError(f"no module {name} was found.")
         if module.path is None and module.reason:
             if not self.use_import:
                 self.notes.append(
@@ -146,7 +147,7 @@ class _View:
             return self.name(module, rest[0])
         dotted = ".".join(rest)
         if len(rest) == 2 and isinstance(found, Found) and isinstance(found.binding, ast.ClassDef):
-            member = self.reader.member(found, rest[1])
+            member = self.reader.member(found.module, found.binding, rest[1])
             if member is not None:
                 return replace(member, name=dotted)
         fallback = apimodel.unresolved(dotted, module, f"{module} has no {dotted} in its source")

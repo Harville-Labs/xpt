@@ -22,6 +22,8 @@ from types import TracebackType as Traceback
 from typing import Any
 
 from xpt import frames
+from xpt.attempt import Raised as Failed
+from xpt.attempt import attempt
 from xpt.environment import TRACEBACK, environment, inherited
 from xpt.failure import Raised
 from xpt.report import cut, show
@@ -99,13 +101,12 @@ class Hooks:
         stream = sys.stderr
         if stream is None:
             return
-        try:
-            text = "\n".join(self.lines(error, tb)) + "\n"
-        except Exception as failed:
+        lines = attempt(self.lines, error, tb)
+        if isinstance(lines, Failed):
             sys.__excepthook__(kind, error, tb)
-            stream.write(notice(failed) + "\n")
+            stream.write(notice(lines.error) + "\n")
             return
-        stream.write(text)
+        stream.write("\n".join(lines.value) + "\n")
         stream.flush()
 
     def threadhook(self, args: Any) -> None:
@@ -116,16 +117,15 @@ class Hooks:
             return
         name = args.thread.name if args.thread is not None else threading.get_ident()
         error = args.exc_value if args.exc_value is not None else args.exc_type()
-        try:
-            text = "\n".join(self.lines(error, args.exc_traceback)) + "\n"
-        except Exception as failed:
+        lines = attempt(self.lines, error, args.exc_traceback)
+        if isinstance(lines, Failed):
             stream.write(f"Exception in thread {name}:\n")
             traceback.print_exception(
                 args.exc_type, args.exc_value, args.exc_traceback, file=stream
             )
-            stream.write(notice(failed) + "\n")
+            stream.write(notice(lines.error) + "\n")
             return
-        stream.write(f"Exception in thread {name}:\n{text}")
+        stream.write("\n".join([f"Exception in thread {name}:", *lines.value]) + "\n")
         stream.flush()
 
     def lines(self, error: BaseException, tb: Traceback | None) -> list[str]:
@@ -305,10 +305,8 @@ def visible_locals(frame: FrameType) -> list[tuple[str, object]]:
 
 
 def value_text(value: object, lim: Limits) -> str:
-    try:
-        return show(serialize(value), lim.width)
-    except Exception:
-        return placeholder(value)
+    text = attempt(lambda: show(serialize(value), lim.width))
+    return placeholder(value) if isinstance(text, Failed) else text.value
 
 
 def placeholder(value: object) -> str:
@@ -367,14 +365,12 @@ def _syntax_at(error: BaseException, hooks: Hooks) -> tuple[str, str] | None:
 
 
 def _message(error: BaseException) -> str:
-    try:
-        return frames.message(error)
-    except Exception:
-        return "<exception str() failed>"
+    text = attempt(frames.message, error)
+    return "<exception str() failed>" if isinstance(text, Failed) else text.value
 
 
 def _one_line(error: BaseException) -> str:
-    try:
-        return frames.one_line(error)
-    except Exception:
+    text = attempt(frames.one_line, error)
+    if isinstance(text, Failed):
         return f"{frames.name(error)}: <exception str() failed>"
+    return text.value

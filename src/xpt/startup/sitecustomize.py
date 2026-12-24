@@ -4,7 +4,7 @@ prints uncaught exceptions in xpt's compact shape.
 It imports nothing from xpt until an exception reaches a hook, so a process that does not
 crash pays only for this file. It first imports the `sitecustomize` it shadows, if any, as
 Python would have, and installs its hooks over any that one set. Without an importable
-xpt the hooks print Python's own traceback.
+xpt, as in a Python older than xpt needs, the hooks print Python's own traceback.
 
 `xpt probe` uses the same file: with `XPT_PROBE` set, it loads `_xpt_probe.py` from this
 directory, by path so the directory can leave `sys.path`, and installs its line tracer.
@@ -33,11 +33,13 @@ def _chain() -> None:
 
 
 def _hooks():
+    if sys.version_info < (3, 11):
+        return None
     try:
         from xpt.traceback import Hooks
 
         return Hooks.start(_CWD)
-    except Exception:
+    except (ImportError, OSError):
         return None
 
 

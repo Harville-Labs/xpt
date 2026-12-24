@@ -11,6 +11,7 @@ import pytest
 
 from xpt import decisions, flaky, record
 from xpt.accept import Accepted, AcceptResult
+from xpt.attempt import Raised, attempt
 from xpt.failure import Failure, Text, Where, streams, where_from_json
 from xpt.site import SiteKey
 from xpt.summary import Session, limits, report_json, report_lines
@@ -97,13 +98,12 @@ class AgentReporter(TerminalReporter):  # ty: ignore[subclass-of-final-class]
         if (unsupported := unsupported_pytest()) is not None:
             reporter.write_line(unsupported)
             return
-        try:
-            swap(reporter, cls, json_path)
-        except Exception as error:
+        swapped = attempt(swap, reporter, cls, json_path)
+        if isinstance(swapped, Raised):
             reporter.__class__ = TerminalReporter
             if not manager.is_registered(reporter):
                 manager.register(reporter, "terminalreporter")
-            reporter.write_line(notice(error))
+            reporter.write_line(notice(swapped.error))
 
     @property
     def showheader(self) -> bool:
@@ -169,17 +169,20 @@ class AgentReporter(TerminalReporter):  # ty: ignore[subclass-of-final-class]
         return self.config.option.reportchars not in (_DEFAULT_REPORTCHARS, "")
 
     def summary_stats(self) -> None:
-        try:
-            finished = self._finished()
-            lines = report_lines(finished, limits(self.config.get_verbosity()))
-        except Exception as error:
-            self._fall_back(error)
+        report = attempt(self._report)
+        if isinstance(report, Raised):
+            self._fall_back(report.error)
             return
+        finished, lines = report.value
         for line in lines[-1:] if self.no_summary else lines:
             self.write_line(line)
         if self.xpt_json is not None:
             text = json.dumps(report_json(finished), ensure_ascii=False, indent=2)
             Path(self.xpt_json).write_text(text + "\n", encoding="utf-8")
+
+    def _report(self) -> tuple[Session, list[str]]:
+        finished = self._finished()
+        return finished, report_lines(finished, limits(self.config.get_verbosity()))
 
     def _fall_back(self, error: Exception) -> None:
         if not self.no_summary:

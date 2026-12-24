@@ -1,4 +1,4 @@
-required-version = "0.4.0"
+required-version = "0.6.0"
 exclude = ["docs/prototypes/"]
 
 [[allow]]
@@ -17,9 +17,14 @@ paths = ["/src/xpt/startup/_xpt_probe.py"]
 reason = "It writes its counts as someone else's process exits. A failure must not change what that process prints."
 
 [[allow]]
-rule = "swallowed-error"
-paths = ["/src/xpt/apisource.py"]
-reason = "An import finder that another package installed can raise anything, and the next finder may still know the module."
+rule = "broad-catch"
+paths = ["/src/xpt/attempt.py"]
+reason = "A test's __repr__ or constructor can raise anything, and xpt's own error must not replace the one it reports. This file hands each error on as a value."
+
+[[allow]]
+rule = "broad-catch"
+paths = ["/src/xpt/startup/_xpt_probe.py"]
+reason = "It runs inside someone else's program, whose values can raise anything, and before xpt can be imported, so it can't use xpt.attempt."
 
 [[allow]]
 rule = "suppression"

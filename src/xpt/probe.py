@@ -21,6 +21,7 @@ from types import CodeType, FrameType
 from typing import Any, NoReturn
 
 from xpt import frames
+from xpt.attempt import Raised, Returned, attempt
 from xpt.environment import PROBE, environment, inherited
 from xpt.probed import ProbeError, lines, load, to_data
 from xpt.record import SCHEMA_VERSION, new_run_id, state_directory
@@ -59,10 +60,11 @@ def observe(frame: FrameType, expr: CodeType | None, expr_text: str | None, root
     if expr is None or expr_text is None:
         values = [_named(name, value) for name, value in visible_locals(frame)]
     else:
-        try:
-            values = [_named(expr_text, eval(expr, frame.f_globals, frame.f_locals))]
-        except Exception as error:
-            values = [{"name": expr_text, "error": frames.one_line(error)}]
+        match attempt(eval, expr, frame.f_globals, frame.f_locals):
+            case Returned(value):
+                values = [_named(expr_text, value)]
+            case Raised(error):
+                values = [{"name": expr_text, "error": frames.one_line(error)}]
     return {
         "function": frame.f_code.co_qualname,
         "chain": _chain(frame, root),
@@ -71,10 +73,10 @@ def observe(frame: FrameType, expr: CodeType | None, expr_text: str | None, root
 
 
 def _named(name: str, value: object) -> dict[str, Json]:
-    try:
-        tree = to_json(serialize(value))
-    except Exception:
+    read = attempt(lambda: to_json(serialize(value)))
+    if isinstance(read, Raised):
         return {"name": name, "unsupported": placeholder(value)}
+    tree = read.value
     size = len(json.dumps(tree, ensure_ascii=False))
     if size > MAX_VALUE_CHARS:
         return {"name": name, "unsupported": f"{placeholder(value)[:-1]}, {size} chars>"}

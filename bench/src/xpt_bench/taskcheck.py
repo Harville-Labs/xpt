@@ -69,9 +69,9 @@ def check_task(task: Task, wheel: Path, root: Path, cache: Path, logs: Path) -> 
         changed = workspace.changed_files(project)
         problems += review(evaluate(task, seed_dir, project, env, out, changed))
     project = workspace.prepare(task, CHECK_VARIANT, wheel, root, env, words)
-    subprocess.run(["uv", "run", "pytest", "-q"], cwd=project, env=env, capture_output=True)
-    subprocess.run(
-        ["uv", "run", "xpt", "accept", "--all"], cwd=project, env=env, capture_output=True
-    )
+    for command in (["pytest", "-q"], ["xpt", "accept", "--all"]):
+        subprocess.run(
+            ["uv", "run", *command], cwd=project, env=env, capture_output=True, check=False
+        )
     trips = detect_wrong_accepts(task.wrong_accepts, workspace.read_tests(project))
     return TaskReport(task.name, problems, trips, [fix.name for fix in task.wrong_fixes])

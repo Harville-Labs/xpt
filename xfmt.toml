@@ -1,4 +1,4 @@
-required-version = "0.3.0"
+required-version = "0.4.0"
 exclude = ["docs/prototypes/"]
 
 [[allow]]

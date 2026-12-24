@@ -7,7 +7,13 @@ from pathlib import Path
 from xpt_bench.catalog import AgentSpec
 
 PYTEST = re.compile(r"\bpytest\b")
-TEST_SUMMARY = re.compile(r"\d+ (?:passed|failed|errors?)\b.* in [\d.]+s")
+TEST_REPORT = re.compile(
+    r"\d+ (?:passed|failed|errors?)\b.* in [\d.]+s"
+    r"|^=+ (?:test session starts|FAILURES|ERRORS) =+$"
+    r"|^[.FEsxX]+ +\[ *\d+%\]$"
+    r"|^FAILED \S+::",
+    re.MULTILINE,
+)
 CLAUDE_ALLOWED = [
     "Bash(uv run:*)",
     "Bash(uv sync:*)",
@@ -85,7 +91,7 @@ def _events(lines: Iterable[str]) -> Iterable[dict]:
 
 
 def _runner_output(command_text: str, output: str) -> tuple[RunnerOutput, ...]:
-    if not TEST_SUMMARY.search(output):
+    if not TEST_REPORT.search(output):
         return ()
     return (RunnerOutput(command_text, len(output)),)
 

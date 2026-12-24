@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from xpt_bench.agents import RunnerOutput, command, parse_output
 from xpt_bench.catalog import AgentSpec
 
@@ -70,6 +72,20 @@ def test_codex_command_writes_only_to_the_workdir_and_cache():
     assert cmd[cmd.index("--add-dir") + 1] == "/c"
     assert "-m" not in cmd
     assert cmd[-1] == "fix it"
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "Exit code 1\n============ test session starts ============\nplatform darwin",
+        "Exit code 1\nFF..F.                                         [100%]\n====",
+        "FAILED tests/test_a.py::test_a  tests/test_a.py:14\n  > expect(total)",
+    ],
+)
+def test_test_output_counts_a_report_that_the_agent_cut_before_its_summary(output):
+    item = {"type": "command_execution", "command": "uv run pytest", "aggregated_output": output}
+    usage = parse_output("codex", [json.dumps({"type": "item.completed", "item": item})])
+    assert usage.test_output_chars == len(output)
 
 
 def test_test_output_counts_results_with_a_summary_line_and_names_their_command():

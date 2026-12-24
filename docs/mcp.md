@@ -10,8 +10,11 @@
 | `xpt_reject` | `xpt reject` | `ids` (required), `run` |
 | `xpt_runs` | `xpt runs` | none |
 | `xpt_flaky` | `xpt flaky` | none |
+| `xpt_mutate` | `xpt mutate` | `paths`, `since`, `all`, `budget`, `argv` |
 
 Each tool returns the object its command prints with `--json`, described in [JSON output](json.md). `xpt_accept` applies the same checks as `xpt accept`: it refuses stale, suspect, and flaky values unless `force` is true, and needs one of `ids`, `all`, or `missing`. It does not ask for its own confirmation, so leave your client's approval prompt on for it if you want to review each accept.
+
+`xpt_mutate` runs the project's tests many times, in a [temporary copy](mutate.md#your-files-are-not-touched). `argv` is the test command as a list, such as `["pytest", "tests/test_a.py"]`. The call returns only when it is done, so give `paths` or a `budget` that fits your client's timeout.
 
 The server reads and writes the project in the directory it starts in. Pass `--root PATH` for another one. `xpt` must be on the client's `PATH`, or the configuration must name the command that runs it, such as `uv run xpt`.
 

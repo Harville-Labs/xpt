@@ -346,6 +346,57 @@ A skip's `line` is `null` when the whole file was skipped.
 - `function` is the qualified name of the innermost function or class, null at module level.
 - `stale` lists changed files edited after coverage.py's data file was written, and `unmeasured` changed files that data does not cover. Both are left out of `functions` and are empty without `--from-coverage`.
 
+## Mutate
+
+`xpt mutate --json` returns the counts and every break that needs a test. See [Finding weak tests](mutate.md).
+
+```json
+{
+  "schema_version": 1,
+  "command": "mutate",
+  "since": "main",
+  "budget": 30.0,
+  "seconds": 2.104,
+  "interrupted": false,
+  "made": 8,
+  "caught": 6,
+  "stopped": 0,
+  "survived": 1,
+  "invalid": 0,
+  "left_out": 0,
+  "survivors": [
+    {
+      "path": "src/shop/price.py",
+      "line": 4,
+      "function": "total",
+      "kind": "comparison",
+      "before": "if quantity >= 10:",
+      "after": "if quantity > 10:",
+      "tests": ["tests/test_price.py::test_total"],
+      "next": "strengthen a test. Add a case where `quantity` equals `10`, with expect(...)."
+    }
+  ],
+  "unreached": [
+    {
+      "path": "src/shop/price.py",
+      "line": 14,
+      "function": "unused",
+      "kind": "return",
+      "before": "return 0",
+      "after": "return 1"
+    }
+  ],
+  "untested": [],
+  "unstable": []
+}
+```
+
+- `made` is the number of breaks. Each one is `caught`, `stopped` because the tests ran without end, `survived`, `invalid` because it didn't compile, in `unreached`, or counted in `left_out` because the time was up.
+- `kind` is `comparison`, `logic`, `condition`, `return`, `call`, `raise`, `constant`, or `math`. `after` is `(removed)` for a statement that was taken out of TypeScript, Go, or Rust, and `pass` in Python. Code over several lines shows its first line and `...`.
+- `tests` lists every test that ran, uncut. Outside Python it names the suite, as in `all go tests in svc`. `function` is always null there.
+- `unreached` lists breaks on lines no test runs, `untested` the files with no test runner, and `unstable` the tests that caught a break and then failed without one.
+- `since` is null with `--all`, or when every path has line numbers.
+
 ## Affected
 
 `xpt affected --json` prints the selection. See [`xpt affected`](cli.md#xpt-affected-command-arg).

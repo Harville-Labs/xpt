@@ -315,6 +315,22 @@ src/app/load.py read_rows: 2 of 9 changed lines not run
 | `--from-coverage [PATH]` | Read the lines that ran from coverage.py's data file, `.coverage` under the root by default, instead of running a command. coverage.py need not be installed to read it. A changed file the data does not cover is named on a `not in the coverage data, left out:` line, and one edited after the data was written on a `changed since the coverage data, left out:` line. |
 | `--full` | Lift the limits of 10 lines of 80 characters per function. |
 
+### `xpt mutate`
+
+```text
+xpt mutate [--since REF | --all] [--budget SECONDS] [PATH[:LINE[-LINE]] ...] [-- COMMAND [ARG ...]]
+```
+
+Break each changed line in a temporary copy of the project, run the tests that reach it, and list the breaks no test noticed, each with the test to write or strengthen. It works for Python, TypeScript, Go, and Rust, and never writes to the working tree. See [Finding weak tests](mutate.md).
+
+| Option | Meaning |
+|---|---|
+| `PATH` | Only the changed lines in this file or directory. With line numbers, as in `src/a.py:12-20`, exactly those lines, changed or not. |
+| `--since REF` | The git ref to diff against, with the same default as [Changed code](#changed-code). |
+| `--all` | Break every line, changed or not. |
+| `--budget SECONDS` | How long to try breaks for, after one run of the tests without a break. Default 30. A line says how many breaks were left out. |
+| `-- COMMAND` | The test command, such as `-- pytest tests/test_a.py`. Only files of the language it tests are broken. pytest runs with the project's `.venv` Python, or the one running xpt, and gets the arguments after `pytest`. |
+
 ### `xpt run [-v] -- COMMAND [ARG ...]`
 
 Run a command so that every Python process it starts prints uncaught exceptions in the compact shape of the pytest report, described in [Tracebacks outside pytest](traceback.md). It sets `XPT_TRACEBACK` and puts a `sitecustomize` module that installs the hooks first on `PYTHONPATH`. The exit code is the command's, and 127 when it can't be started. `--json` and `--root` do not apply.
@@ -326,7 +342,7 @@ Run a command so that every Python process it starts prints uncaught exceptions 
 
 ### `xpt mcp`
 
-Serve `failures`, `show`, `accept`, `reject`, `runs`, and `flaky` as MCP tools over stdio, for MCP clients such as Claude Code and Codex. Each tool returns the object its command's `--json` prints. See [MCP server](mcp.md). It runs until stdin closes. `--json` does not apply.
+Serve `failures`, `show`, `accept`, `reject`, `runs`, `flaky`, and `mutate` as MCP tools over stdio, for MCP clients such as Claude Code and Codex. Each tool returns the object its command's `--json` prints. See [MCP server](mcp.md). It runs until stdin closes. `--json` does not apply.
 
 | Option | Meaning |
 |---|---|
@@ -348,8 +364,9 @@ Run a command and record the values at one line of a Python file in every Python
 | Code | Meaning |
 |---|---|
 | `0` | The command did what it was asked, or there was nothing to do. `xpt affected -- COMMAND` exits with the command's code instead. |
-| `1` | `failures` found failures, `flaky` found flaky call sites, `coverage` found changed lines no test ran or pytest failed, `accept` or `reject` left a requested call site stale, skipped, or suspect, the tests that `accept --verify` reran failed, an `init` check found a problem, or `env` found a problem or no module `NAME`. |
-| `2` | A usage error, such as `xpt run` without a command, an `xpt probe` line that can never run, an unknown id or run, no recorded run, a malformed record, a held `.xpt/accept.lock`, a `convert` path that is missing or outside the root, an `api` target that is not installed or not found, unpaired markers in `AGENTS.md`, a malformed `.mcp.json` with `init --mcp`, or `coverage` outside a git repository, with a command that traced no lines, or with a file that is not coverage.py data. The error is one line on stderr that says what to do next, and nothing is written. |
+| `1` | `failures` found failures, `flaky` found flaky call sites, `coverage` found changed lines no test ran or pytest failed, `mutate` found a break no test noticed, a line no test runs, or a flaky test, `accept` or `reject` left a requested call site stale, skipped, or suspect, the tests that `accept --verify` reran failed, an `init` check found a problem, or `env` found a problem or no module `NAME`. |
+| `2` | A usage error, such as `xpt run` without a command, an `xpt probe` line that can never run, an unknown id or run, no recorded run, a malformed record, a held `.xpt/accept.lock`, a `convert` path that is missing or outside the root, an `api` target that is not installed or not found, unpaired markers in `AGENTS.md`, a malformed `.mcp.json` with `init --mcp`, or `coverage` outside a git repository, with a command that traced no lines, or with a file that is not coverage.py data, or `mutate` outside a git repository or with tests that fail or are flaky without a break. The error is one line on stderr that says what to do next, and nothing is written. |
+| `130` | `mutate` was interrupted. It prints what it found until then. |
 
 ## Files
 

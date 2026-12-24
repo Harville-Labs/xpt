@@ -228,6 +228,15 @@ def test_outside_a_repository_or_with_a_missing_path_it_says_what_to_do(
     assert (ran.code, "not a git repository" in ran.err) == (2, True)
 
 
+@pytest.fixture
+def heard_interrupts():
+    """A shell starts background jobs with SIGINT ignored, and so would every child."""
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, before)
+
+
+@pytest.mark.usefixtures("heard_interrupts")
 @pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
 @pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM, signal.SIGKILL])
 def test_stopping_it_leaves_the_project_as_it_was(shop: Path, tmp_path: Path, sent: signal.Signals):

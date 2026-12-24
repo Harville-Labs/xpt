@@ -162,7 +162,7 @@ def _packages(original: Path, top: Path, directory: Path) -> None:
         if entry.name.startswith("@") and not entry.is_symlink():
             _packages(original, top, entry)
             continue
-        if entry.name.startswith(".vite"):
+        if entry.name.startswith((".vite", ".cache")):
             continue
         leads = entry.resolve()
         own = leads.is_relative_to(original) and "node_modules" not in leads.parts

@@ -49,3 +49,8 @@ def forget_run_directory() -> None:
 
 def _path(name: str) -> Path | None:
     return Path(text) if (text := os.environ.get(name)) else None
+
+
+def rustdoc() -> str:
+    """The rustdoc that Cargo would run."""
+    return os.environ.get("RUSTDOC", "rustdoc")

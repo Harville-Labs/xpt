@@ -10,15 +10,16 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 from pathlib import Path
 
-from xpt import atomic
+from xpt import atomic, environment
 from xpt.measure import lcov
 from xpt.measure.model import Job, Measured, MeasureError, output, stream
 from xpt.record import json_object
 
-_SCRIPT = '#!/bin/sh\nexec "$@" -C instrument-coverage\n'
-_BATCH = "@%* -C instrument-coverage\r\n"
+_SCRIPT = '#!/bin/sh\nexec {program}"$@" -C instrument-coverage\n'
+_BATCH = "@{program}%* -C instrument-coverage\r\n"
 
 
 def measure(job: Job) -> Measured:
@@ -28,7 +29,8 @@ def measure(job: Job) -> Measured:
     target /= "xpt-coverage"
     env = {
         "CARGO_TARGET_DIR": str(target),
-        "RUSTC_WORKSPACE_WRAPPER": str(_wrapper(target)),
+        "RUSTC_WORKSPACE_WRAPPER": str(_wrapper(target, "instrument")),
+        "RUSTDOC": str(_wrapper(target, "instrument-doc", environment.rustdoc())),
         "LLVM_PROFILE_FILE": str(job.scratch / "%p-%8m.profraw"),
     }
     built = output([*job.suite.command, "--no-run", "--message-format=json"], job.directory, env)
@@ -72,13 +74,16 @@ def _tools(directory: Path) -> Path:
     return tools
 
 
-def _wrapper(target: Path) -> Path:
-    """The program Cargo runs in place of rustc. It keeps its path, which Cargo hashes, so a
-    second run builds only what changed."""
+def _wrapper(target: Path, name: str, program: str = "") -> Path:
+    """The program Cargo runs in place of rustc, or of rustdoc, which builds the documentation
+    tests: on Linux they record nothing unless they are linked for it. It keeps its path, which
+    Cargo hashes, so a second run builds only what changed."""
     target.mkdir(parents=True, exist_ok=True)
     windows = os.name == "nt"
-    path = target / ("instrument.cmd" if windows else "instrument.sh")
-    text = (_BATCH if windows else _SCRIPT).encode()
+    path = target / f"{name}{'.cmd' if windows else '.sh'}"
+    if program:
+        program = f'"{program}" ' if windows else f"{shlex.quote(program)} "
+    text = (_BATCH if windows else _SCRIPT).format(program=program).encode()
     if not path.is_file() or path.read_bytes() != text:
         atomic.replace(path, text)
     path.chmod(0o755)

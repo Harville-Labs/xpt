@@ -128,13 +128,13 @@ def convert_source(path: str, data: bytes) -> FilePlan:
     edits: list[_Edit] = []
     converted: list[int] = []
     skipped: list[Skip] = []
-    for node in _equality_asserts(source.tree):
+    for node, test in _equality_asserts(source.tree):
         try:
             if bound is not None:
                 raise _Unsafe(
                     f"line {bound} binds the name expect, so xpt's expect cannot be added."
                 )
-            edits.append(_edit(source, node))
+            edits.append(_edit(source, node, test))
             converted.append(node.lineno)
         except _Unsafe as error:
             skipped.append(Skip(path, node.lineno, str(error)))
@@ -162,20 +162,18 @@ def _line(skip: Skip) -> int:
     return skip.line or 0
 
 
-def _equality_asserts(tree: ast.Module) -> list[ast.Assert]:
+def _equality_asserts(tree: ast.Module) -> list[tuple[ast.Assert, ast.Compare]]:
     found = [
-        n
+        (n, n.test)
         for n in ast.walk(tree)
         if isinstance(n, ast.Assert)
         and isinstance(n.test, ast.Compare)
         and any(isinstance(op, ast.Eq) for op in n.test.ops)
     ]
-    return sorted(found, key=lambda n: (n.lineno, n.col_offset))
+    return sorted(found, key=lambda pair: (pair[0].lineno, pair[0].col_offset))
 
 
-def _edit(source: PyFile, node: ast.Assert) -> _Edit:
-    test = node.test
-    assert isinstance(test, ast.Compare)
+def _edit(source: PyFile, node: ast.Assert, test: ast.Compare) -> _Edit:
     if node.msg is not None:
         raise _Unsafe("the assert has a message, which expect() has no place for.")
     if len(test.ops) > 1:

@@ -203,7 +203,8 @@ def _said(path: Path) -> _Said | None:
     except (OSError, ValueError):
         return None
     seconds, failed, original = data["seconds"], data["failed"], data["original"]
-    assert isinstance(seconds, dict) and isinstance(failed, list) and isinstance(original, list)
+    if not (isinstance(seconds, dict) and isinstance(failed, list) and isinstance(original, list)):
+        raise MutateError(f"xpt's pytest plugin wrote an answer that xpt can't read: {data!r}.")
     return _Said(
         Path(str(data["root"])),
         {str(t): float(s) for t, s in seconds.items()},

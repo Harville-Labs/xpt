@@ -20,6 +20,7 @@ from typing import IO, Any
 
 from xpt import commands, convert, init
 from xpt.accept import AcceptError
+from xpt.attempt import Raised, Returned, attempt
 from xpt.mutation.mutant import MutateError
 from xpt.record import SCHEMA_VERSION, RecordError
 
@@ -281,15 +282,16 @@ class Server:
         params = message.get("params", {})
         if "id" not in message:
             return None
-        try:
-            if not isinstance(params, dict):
-                raise ProtocolError(INVALID_PARAMS, "params must be an object.")
-            return {"jsonrpc": "2.0", "id": id, "result": self._call(method, params)}
-        except ProtocolError as error:
-            return _error(id, error.code, str(error))
-        except Exception as error:
-            traceback.print_exc(file=sys.stderr)
-            return _error(id, INTERNAL_ERROR, f"Internal error: {error!r}.")
+        if not isinstance(params, dict):
+            return _error(id, INVALID_PARAMS, "params must be an object.")
+        match attempt(self._call, method, params):
+            case Returned(result):
+                return {"jsonrpc": "2.0", "id": id, "result": result}
+            case Raised(ProtocolError() as error):
+                return _error(id, error.code, str(error))
+            case Raised(error):
+                traceback.print_exception(error, file=sys.stderr)
+                return _error(id, INTERNAL_ERROR, f"Internal error: {error!r}.")
 
     def _call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         if method == "initialize":

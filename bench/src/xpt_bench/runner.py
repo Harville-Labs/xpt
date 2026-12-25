@@ -89,13 +89,17 @@ def run_agent(
     return code, False, time.monotonic() - started
 
 
+def blank(job: Job) -> Run:
+    return Run(job.id, job.task.name, job.variant.name, job.agent.label, job.rep)
+
+
 def execute(job: Job, sweep: Sweep) -> Run:
     logs = sweep.out / "runs" / job.id
     logs.mkdir(parents=True, exist_ok=True)
-    base = Run(job.id, job.task.name, job.variant.name, job.agent.label, job.rep)
     env = clean_env(sweep.cache, job.variant.env)
     if job.agent.kind == "codex":
-        assert sweep.codex_home is not None, "a sweep with Codex agents needs codex_home"
+        if sweep.codex_home is None:
+            raise ValueError("A sweep with Codex agents needs codex_home.")
         env["CODEX_HOME"] = str(sweep.codex_home)
     project = None
     try:
@@ -112,15 +116,13 @@ def execute(job: Job, sweep: Sweep) -> Run:
         seed = job.task.project(job.variant.fixture)
         outcome = evaluate(job.task, seed, project, env, logs, changed)
         return replace(
-            base,
+            blank(job),
             usage=usage,
             outcome=outcome,
             wall_s=round(wall, 1),
             agent_exit=code,
             timed_out=timed_out,
         )
-    except Exception as e:
-        return replace(base, error=f"{type(e).__name__}: {e}")
     finally:
         if project is not None and not sweep.keep:
             shutil.rmtree(project.parent, ignore_errors=True)
@@ -128,7 +130,9 @@ def execute(job: Job, sweep: Sweep) -> Run:
 
 def tool_version(name: str) -> str:
     try:
-        done = subprocess.run([name, "--version"], capture_output=True, text=True, timeout=30)
+        done = subprocess.run(
+            [name, "--version"], capture_output=True, text=True, timeout=30, check=False
+        )
     except (OSError, subprocess.TimeoutExpired):
         return "unavailable"
     return done.stdout.strip() or done.stderr.strip()
@@ -153,9 +157,12 @@ def sweep(jobs: list[Job], sweep: Sweep, concurrency: int) -> list[Run]:
     lock = threading.Lock()
     runs = []
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = [pool.submit(execute, job, sweep) for job in jobs]
+        futures = {pool.submit(execute, job, sweep): job for job in jobs}
         for done, future in enumerate(as_completed(futures), start=1):
-            run = future.result()
+            if (error := future.exception()) is None:
+                run = future.result()
+            else:
+                run = replace(blank(futures[future]), error=f"{type(error).__name__}: {error}")
             with lock, (sweep.out / RUNS_FILE).open("a") as f:
                 f.write(run.to_json() + "\n")
             runs.append(run)

@@ -12,6 +12,7 @@ from types import ModuleType
 
 from xpt import apimodel
 from xpt.apimodel import Entry, Param, ParamKind, Signature
+from xpt.attempt import Raised, attempt
 
 _KINDS: dict[inspect._ParameterKind, ParamKind] = {
     inspect.Parameter.POSITIONAL_ONLY: "positional_only",
@@ -25,10 +26,10 @@ _SIMPLE = (bool, int, float, complex, str, bytes, type(None))
 
 def load(name: str) -> ModuleType | str:
     """The imported module, or why the import failed."""
-    try:
-        return importlib.import_module(name)
-    except Exception as error:
-        return f"importing {name} raised {type(error).__name__}: {error}"
+    loaded = attempt(importlib.import_module, name)
+    if isinstance(loaded, Raised):
+        return f"importing {name} raised {type(loaded.error).__name__}: {loaded.error}"
+    return loaded.value
 
 
 def _annotation(value: object) -> str | None:
@@ -40,10 +41,8 @@ def _annotation(value: object) -> str | None:
 
 
 def _repr(value: object) -> str:
-    try:
-        return repr(value)
-    except Exception:
-        return "..."
+    text = attempt(repr, value)
+    return "..." if isinstance(text, Raised) else text.value
 
 
 def signature(obj: object) -> Signature | None:

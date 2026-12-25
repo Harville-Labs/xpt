@@ -90,7 +90,8 @@ class _Reader:
         return self.starts[node.lineno - 1] + node.col_offset
 
     def end(self, node: ast.expr | ast.stmt) -> int:
-        assert node.end_lineno is not None and node.end_col_offset is not None
+        if node.end_lineno is None or node.end_col_offset is None:
+            raise ValueError(f"{self.path}:{node.lineno}: the parser gave no end for this code.")
         return self.starts[node.end_lineno - 1] + node.end_col_offset
 
     def code(self, node: ast.expr | ast.stmt) -> str:

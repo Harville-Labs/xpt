@@ -3,6 +3,8 @@ name: check
 on:
   push:
     branches: [main]
+  pull_request:
+    paths: [xfmt.toml]
   workflow_dispatch:
 
 concurrency:
@@ -23,7 +25,7 @@ jobs:
         with:
           go-version: stable
           cache: false
-      - uses: Harville-Labs/xfmt@v0.6.0
+      - uses: Harville-Labs/xfmt@v0.9.0
 
   check:
     strategy:
